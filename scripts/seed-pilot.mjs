@@ -149,7 +149,7 @@ async function publishOpenDuel(creator, spec) {
   return call('/api/challenges', { method: 'POST', token: creator.token, body: spec });
 }
 
-/** A duel already under way, so voting and the draw screen can be tried too. */
+/** A duel already under way, so evidence and voting can be tried too. */
 async function publishLiveDuel(creator, opponent, spec) {
   const created = await call('/api/challenges', {
     method: 'POST',

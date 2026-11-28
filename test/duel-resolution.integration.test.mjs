@@ -249,7 +249,7 @@ test('a duel where nobody showed up refunds both stakes', async () => {
   assert.equal(await balanceOf(beto.user.id), betoBefore + STAKE);
 });
 
-test('both showed up and nobody voted: the pot goes to the draw, not back to both', async () => {
+test('both showed up and nobody voted: it is a tie and both stakes are refunded', async () => {
   const [ana, beto] = users;
   const duel = await createMatchedDuel(ana, beto);
   await submit(ana, duel.id);
@@ -262,14 +262,13 @@ test('both showed up and nobody voted: the pot goes to the draw, not back to bot
   assert.equal(settled.status, 200);
 
   const body = await settled.json();
-  // Both did the work, so somebody has to take the pot: refunding would make
-  // showing up worthless all over again.
-  assert.equal(body.basis, 'draw');
-  assert.ok(body.winnerUserId, 'a level duel still has a winner');
-  assert.equal(body.draw.label, 'Ganador por azar');
-
-  const winnerBefore = body.winnerUserId === ana.user.id ? anaBefore : betoBefore;
-  assert.equal(await balanceOf(body.winnerUserId), winnerBefore + STAKE * 2, 'the whole pot');
+  // Nobody wins by chance: a level duel gives both stakes back.
+  assert.equal(body.basis, 'tie');
+  assert.equal(body.status, 'refunded');
+  assert.equal(body.winnerUserId, null, 'a tie has no winner');
+  assert.equal(body.draw, null, 'and no draw is run');
+  assert.equal(await balanceOf(ana.user.id), anaBefore + STAKE);
+  assert.equal(await balanceOf(beto.user.id), betoBefore + STAKE);
 });
 
 test('one vote carries the pot when both showed up: no quorum of three any more', async () => {
@@ -295,7 +294,7 @@ test('one vote carries the pot when both showed up: no quorum of three any more'
   assert.equal(await balanceOf(ana.user.id), anaBefore + STAKE * 2);
 });
 
-test('a split vote is also level, so it goes to the draw', async () => {
+test('a split vote is also a tie, so both stakes are refunded', async () => {
   const [ana, beto, cora, outsider] = users;
   const duel = await createMatchedDuel(ana, beto);
   const anaProof = await submit(ana, duel.id);
@@ -314,12 +313,12 @@ test('a split vote is also level, so it goes to the draw', async () => {
   const settled = await settle(ana, duel.id);
   assert.equal(settled.status, 200);
   const body = await settled.json();
-  // One approval each is not a decision, so the draw breaks it.
-  assert.equal(body.basis, 'draw');
-  assert.ok(body.winnerUserId);
-  assert.equal(body.draw.verified, 'Sorteo verificable');
-  const winnerBefore = body.winnerUserId === ana.user.id ? anaBefore : betoBefore;
-  assert.equal(await balanceOf(body.winnerUserId), winnerBefore + STAKE * 2);
+  // One approval each is not a decision, so it is a tie.
+  assert.equal(body.basis, 'tie');
+  assert.equal(body.winnerUserId, null);
+  assert.equal(body.draw, null);
+  assert.equal(await balanceOf(ana.user.id), anaBefore + STAKE);
+  assert.equal(await balanceOf(beto.user.id), betoBefore + STAKE);
 });
 
 test('the duel still cannot be settled while it is running', async () => {

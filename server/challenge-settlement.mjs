@@ -1,6 +1,8 @@
 import { postStarsTransaction } from './stars-ledger.mjs';
-import { DRAW_BASIS, DRAW_DISCLOSURE, verifyDraw, winnerFromSeed } from './duel-draw.mjs';
 import { DUEL_PHASE, communityDecision, duelPhase, duelWindows } from './duel-phases.mjs';
+
+/** A duel the votes could not separate. Both stakes go back: nobody wins by luck. */
+export const TIE_BASIS = 'tie';
 
 /**
  * How a duel is decided.
@@ -17,10 +19,10 @@ import { DUEL_PHASE, communityDecision, duelPhase, duelWindows } from './duel-ph
  *      worth nothing.
  *   3. Both showed up -> the votes decide, and both players can cast one. Only a
  *      strict majority validates a proof.
- *   4. Still level -> the draw. Both showed up, so somebody did the work, and
- *      leaving the pot unclaimed would make showing up pointless again. It goes
- *      to a verifiable random winner rather than to a refund, and it is labelled
- *      as a draw everywhere so nobody reads it as a judgement.
+ *   4. Still level after the community round -> a tie, and both stakes are
+ *      refunded. The pot is never handed to a random winner: a staked outcome
+ *      decided by chance reads as gambling, and the product vision says a tie
+ *      gives the Stars back.
  */
 function proofOutcome(proofs) {
   if (proofs.length === 0) return { winnerUserId: null, basis: 'no_evidence' };
@@ -33,9 +35,9 @@ function proofOutcome(proofs) {
   const validated = voted.filter((proof) => proof.validCount > proof.voteCount / 2);
   if (validated.length === 1) return { winnerUserId: validated[0].participantUserId, basis: 'judged' };
 
-  // The votes did not separate them. Not "refund": both players did the work, so
-  // the caller asks the community, and the draw is the last resort.
-  return { winnerUserId: null, basis: DRAW_BASIS };
+  // The votes did not separate them. The caller asks the community first, and if
+  // the community does not decide either, it is a tie and both stakes go back.
+  return { winnerUserId: null, basis: TIE_BASIS };
 }
 
 export async function settleChallenge(client, challengeId, { requesterUserId = null } = {}) {
@@ -105,7 +107,7 @@ export async function settleChallenge(client, challengeId, { requesterUserId = n
   let { winnerUserId, basis } = proofOutcome(inDuel);
   let community = null;
 
-  if (basis === DRAW_BASIS) {
+  if (basis === TIE_BASIS) {
     community = communityDecision(inDuel, {
       tiebreakOpensAt: windows.tiebreakOpensAt,
       now,
@@ -116,34 +118,11 @@ export async function settleChallenge(client, challengeId, { requesterUserId = n
       basis = 'community';
     } else if (phase === DUEL_PHASE.tiebreak) {
       // The community still has its window. Settling now would hand the duel to
-      // a draw nobody has been given the chance to avoid.
+      // a tie nobody has been given the chance to break.
       return { outcome: 'tiebreak_open', closesAt: new Date(windows.tiebreakClosesAt).toISOString() };
     }
   }
 
-  // The duel is level, so the pot goes to a committed random winner. The seed
-  // was fixed when the duel was matched, before anybody knew this would be
-  // needed, and it is revealed here so the result can be checked afterwards.
-  let draw = null;
-  if (basis === DRAW_BASIS) {
-    const { rows: drawRows } = await client.query(
-      'SELECT draw_seed, draw_commitment FROM challenges WHERE id=$1',
-      [challenge.id],
-    );
-    if (!verifyDraw(drawRows[0]?.draw_seed, drawRows[0]?.draw_commitment)) {
-      // Without a seed that matches its own commitment there is no draw to run,
-      // and inventing one at settlement time is exactly what the commitment
-      // exists to prevent.
-      throw new Error(`Challenge ${challenge.id} has no verifiable draw seed.`);
-    }
-    const result = winnerFromSeed(challenge.id, drawRows[0].draw_seed, participantIds);
-    winnerUserId = result.winnerUserId;
-    draw = { ...result, seed: drawRows[0].draw_seed, commitment: drawRows[0].draw_commitment };
-    await client.query(
-      'UPDATE challenges SET draw_used_at = clock_timestamp() WHERE id=$1',
-      [challenge.id],
-    );
-  }
   const status = winnerUserId ? 'settled' : 'refunded';
   const eventKey = winnerUserId
     ? `challenge-settlement-payout:${challenge.id}`
@@ -207,9 +186,8 @@ export async function settleChallenge(client, challengeId, { requesterUserId = n
     // Present only when the community settled it, so the screen can say how
     // many people decided rather than implying the votes were unanimous.
     community,
-    // Present only when the draw was actually used, with the seed revealed so
-    // anyone can confirm it was not swapped.
-    draw: draw ? { ...draw, ...DRAW_DISCLOSURE } : null,
+    // Ties are refunded now, so no settlement is ever decided by a draw.
+    draw: null,
     alreadySettled: false,
     participantIds,
   };

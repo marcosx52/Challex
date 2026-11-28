@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 
@@ -113,7 +112,7 @@ async function stampDuelVotes(challengeId) {
 }
 
 async function closeDuel(challengeId) {
-  // Past the voting window and past the community window: only the draw is left.
+  // Past the voting window and past the community window: only a tie is left.
   await pool.query(
     "UPDATE challenges SET starts_at=now()-interval '50 hours', ends_at=now()-interval '49 hours' WHERE id=$1",
     [challengeId],
@@ -267,7 +266,7 @@ test('a participant verdict decides the duel, with no third party needed', async
   await cleanupChallenge(duel.id);
 });
 
-test('level duel: the pot goes to a draw and the seed is revealed so it can be checked', async () => {
+test('level duel: both stakes are refunded and no draw is run', async () => {
   const [ana, beto] = users;
   const duel = await createMatchedDuel(ana, beto);
   const betoProof = await submit(beto, duel.id);
@@ -275,7 +274,7 @@ test('level duel: the pot goes to a draw and the seed is revealed so it can be c
 
   await moveClock(duel.id);
   // Both approve each other's proof: a genuine dead heat, and the only shape
-  // that reaches the draw. One approval against one refusal already decides it.
+  // that reaches a tie. One approval against one refusal already decides it.
   assert.equal((await vote(ana, duel.id, betoProof.id, true)).status, 201);
   const anaProof = (await pool.query(
     'SELECT id FROM challenge_evidence WHERE challenge_id=$1 AND participant_user_id=$2',
@@ -289,24 +288,16 @@ test('level duel: the pot goes to a draw and the seed is revealed so it can be c
   assert.equal(settled.status, 200);
   const body = await settled.json();
 
-  assert.equal(body.basis, 'draw', 'a level duel is decided by the draw, not by a refund');
-  assert.ok(body.winnerUserId, 'somebody takes the pot: both players did the work');
-  assert.ok(body.draw, 'and the draw is reported with everything needed to check it');
-  assert.equal(body.draw.label, 'Ganador por azar');
-  assert.match(body.draw.disclaimer, /no significa que su prueba fuera la mejor/);
+  assert.equal(body.basis, 'tie', 'a level duel is refunded, never decided by chance');
+  assert.equal(body.status, 'refunded');
+  assert.equal(body.winnerUserId, null);
+  assert.equal(body.draw, null, 'no draw is reported');
+  assert.equal(await balanceOf(ana.user.id), before.ana + 50);
+  assert.equal(await balanceOf(beto.user.id), before.beto + 50);
 
-  // The revealed seed has to match the commitment published before the duel ran.
-  assert.equal(verifyDraw(body.draw.seed, body.draw.commitment), true);
-  assert.equal(commitmentFor(body.draw.seed), body.draw.commitment);
-
-  // And re-deriving the winner from the revealed seed gives the same player.
-  const rederived = winnerFromSeed(duel.id, body.draw.seed, [ana.user.id, beto.user.id]);
-  assert.equal(rederived.winnerUserId, body.winnerUserId, 'the winner is reproducible from public data');
-
-  // The money moved to that player and nowhere else.
-  const winnerBefore = body.winnerUserId === ana.user.id ? before.ana : before.beto;
-  const winnerAfter = await balanceOf(body.winnerUserId);
-  assert.equal(winnerAfter, winnerBefore + 100, 'the whole pot');
+  // The seed was never used, so it stays hidden.
+  const { rows } = await pool.query('SELECT draw_used_at FROM challenges WHERE id=$1', [duel.id]);
+  assert.equal(rows[0].draw_used_at, null);
   await cleanupChallenge(duel.id);
 });
 
@@ -332,52 +323,4 @@ test('the draw lands both ways, and never depends on argument order', () => {
     winners.add(result.winnerUserId);
   }
   assert.equal(winners.size, 2, 'over forty seeds both players come up, so it is not rigged');
-});
-
-test('a level duel reaches the draw, whatever the dice say', async () => {
-  const [ana, beto, cora] = users;
-  const duel = await createMatchedDuel(ana, beto);
-  const betoProof = await submit(beto, duel.id);
-  await submit(ana, duel.id);
-
-  await moveClock(duel.id);
-  // Both approve the other's proof: a genuine dead heat.
-  assert.equal((await vote(ana, duel.id, betoProof.id, true)).status, 201);
-  assert.equal((await vote(cora, duel.id, (await pool.query(
-    'SELECT id FROM challenge_evidence WHERE challenge_id=$1 AND participant_user_id=$2',
-    [duel.id, ana.user.id],
-  )).rows[0].id, true)).status, 201);
-  await closeDuel(duel.id);
-
-  const settled = await settle(ana, duel.id);
-  assert.equal(settled.status, 200);
-  const body = await settled.json();
-  assert.equal(body.basis, 'draw');
-  assert.ok(body.winnerUserId);
-  assert.equal(verifyDraw(body.draw.seed, body.draw.commitment), true);
-  await cleanupChallenge(duel.id);
-});
-
-test('a duel whose seed does not match its commitment refuses to settle', async () => {
-  const [ana, beto] = users;
-  const duel = await createMatchedDuel(ana, beto);
-  const betoProof = await submit(beto, duel.id);
-  await submit(ana, duel.id);
-  await moveClock(duel.id);
-  await vote(ana, duel.id, betoProof.id, true);
-  await vote(beto, duel.id, (await pool.query(
-    'SELECT id FROM challenge_evidence WHERE challenge_id=$1 AND participant_user_id=$2',
-    [duel.id, ana.user.id],
-  )).rows[0].id, true);
-  await closeDuel(duel.id);
-
-  // Someone swaps the seed after the duel is matched, trying to pick the winner.
-  const stolen = createHash('sha256').update('yo elijo').digest('hex');
-  await pool.query('UPDATE challenges SET draw_seed=$2 WHERE id=$1', [duel.id, stolen]);
-
-  const settled = await settle(ana, duel.id);
-  assert.equal(settled.status, 500, 'a draw that cannot be verified does not quietly happen');
-  const { rows } = await pool.query('SELECT status FROM challenges WHERE id=$1', [duel.id]);
-  assert.equal(rows[0].status, 'matched', 'and the duel stays open for an operator to look at');
-  await cleanupChallenge(duel.id);
 });

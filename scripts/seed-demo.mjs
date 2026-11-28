@@ -418,7 +418,7 @@ const communityResult = await call(`/api/challenges/${communityDuel.id}/settle`,
 });
 log(`la comunidad resolvió el duelo — base: ${communityResult.basis}, ganó ${communityResult.winnerUserId === dora.id ? 'Dora' : 'Elena'}`);
 
-// (c) One nobody voted on: the verifiable draw.
+// (c) One nobody voted on: a tie, both stakes refunded.
 const drawDuel = await publish(fabio, {
   title: 'Estiramiento de 20 minutos',
   description: 'Toda la cadena, de cuello a isquios. Timer a la vista.',
@@ -434,7 +434,7 @@ await ageDuel(drawDuel.id, 50);
 const drawResult = await call(`/api/challenges/${drawDuel.id}/settle`, {
   method: 'POST', token: fabio.token, body: {},
 });
-log(`nadie votó: salió por sorteo — base: ${drawResult.basis}`);
+log(`nadie votó: empate, se devolvieron las apuestas — base: ${drawResult.basis}`);
 
 // (d) One settled straight on the participants' verdicts.
 const judgedDuel = await publish(bruno, {
