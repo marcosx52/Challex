@@ -278,7 +278,7 @@ export default function HomeScreen() {
             <Button label="Retar" icon="sword" full onPress={() => router.push('/(tabs)/crear')} />
           </View>
           <View style={{ flex: 1 }}>
-            <Button label="Arena" variant="secondary" icon="bolt" full onPress={() => router.push('/(tabs)/retos')} />
+            <Button label="Retos abiertos" variant="secondary" icon="bolt" full onPress={() => router.push('/(tabs)/retos')} />
           </View>
         </View>
 
@@ -394,16 +394,9 @@ export default function HomeScreen() {
                       </Text>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                      {open.stakeStars > 0 ? (
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <StarsValue value={open.stakeStars} size={15} />
-                          <Text size={11} color={theme.textDim}>por lado</Text>
-                        </View>
-                      ) : (
-                        <Text display uppercase weight="700" size={11} color={theme.textDim}>
-                          Sin apuesta
-                        </Text>
-                      )}
+                      <Text display uppercase weight="700" size={11} color={theme.textDim}>
+                        Por la gloria
+                      </Text>
                       <Text size={11} color={theme.textDim} numberOfLines={1}>
                         {open.creatorName || 'CHALLEX'}
                       </Text>
@@ -456,9 +449,9 @@ export default function HomeScreen() {
                   </Text>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: sp(16) }}>
                     <Text display uppercase weight="700" size={10} color={theme.textMuted} tracking={0.06}>
-                      {challenge.stakeStars > 0 ? 'Apuesta' : 'Premio'}
+                      Completarlo suma
                     </Text>
-                    <StarsValue value={challenge.stakeStars || challenge.rewardStars} size={16} glow />
+                    <StarsValue value={challenge.rewardStars} size={16} />
                   </View>
                 </View>
               </Card>

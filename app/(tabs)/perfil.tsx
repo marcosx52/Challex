@@ -22,10 +22,10 @@ import {
 const historyMeta: Record<string, { label: string; icon: 'medal' | 'sword' | 'star' | 'gift' | 'wallet' }> = {
   signup_grant: { label: 'Regalo de bienvenida', icon: 'gift' },
   legacy_opening_import: { label: 'Saldo inicial', icon: 'wallet' },
-  stake_reservation: { label: 'Apuesta reservada', icon: 'sword' },
-  stake_release: { label: 'Apuesta devuelta', icon: 'wallet' },
-  duel_payout: { label: 'Pozo ganado', icon: 'medal' },
-  weekly_reward: { label: 'Premio del reto semanal', icon: 'medal' },
+  stake_reservation: { label: 'Stars reservadas (reto viejo)', icon: 'sword' },
+  stake_release: { label: 'Stars devueltas', icon: 'wallet' },
+  duel_payout: { label: 'Duelo ganado (reto viejo)', icon: 'medal' },
+  weekly_reward: { label: 'Stars del reto semanal', icon: 'medal' },
   duel_reward: { label: 'Stars por jugar un duelo', icon: 'sword' },
   shop_purchase: { label: 'Compra en la tienda', icon: 'star' },
 };

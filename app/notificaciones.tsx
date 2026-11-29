@@ -201,10 +201,10 @@ export default function NotificationsScreen() {
                   Cuando alguien publique un reto o acepte el tuyo, lo vas a ver acá.
                 </Text>
                 <Button
-                  label="Ir a la Arena"
-                  icon="arena"
+                  label="Ir a mis grupos"
+                  icon="users"
                   full
-                  onPress={() => router.push('/(tabs)/retos')}
+                  onPress={() => router.push('/(tabs)/squads')}
                 />
               </View>
             </Card>

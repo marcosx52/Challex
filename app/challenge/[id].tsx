@@ -103,7 +103,7 @@ function duelStatusLabel(challenge: Challenge, viewerId: string | null | undefin
 function starsEyebrow(challenge: Challenge): string {
   const over = challenge.status === 'settled' || challenge.status === 'refunded';
   if (over) return 'STARS QUE SUMASTE';
-  if (challenge.stakeStars > 0) return 'APUESTA (RETO ANTERIOR AL CAMBIO)';
+  if (challenge.stakeStars > 0) return 'STARS RESERVADAS (RETO VIEJO)';
   if (challenge.timingPreset) return 'GANAR SUMA';
   if (challenge.rewardStars > 0) return 'RECOMPENSA AL COMPLETARLO';
   return 'STARS';
@@ -530,7 +530,7 @@ export default function ChallengeDetailScreen() {
               </View>
             </GradientCard>
 
-            {/* POZO EN JUEGO — spec 7.4 */}
+            {/* Stars panel: what playing earns, or what the viewer earned */}
             <View
               style={{
                 alignItems: 'center',
@@ -701,7 +701,7 @@ export default function ChallengeDetailScreen() {
                     </Text>
                   ) : (
                     <Text size={13} color={theme.textMuted} style={{ lineHeight: 19 }}>
-                      No se apuesta nada. Jugar suma Stars y ganar suma más.
+                      Se juega por la gloria. Jugar suma Stars y ganar suma más.
                     </Text>
                   )}
                   {/* What happens if you never upload, said before accepting rather

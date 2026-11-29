@@ -35,7 +35,7 @@ export const SHOP_CATALOGUE = Object.freeze([
   { id: 'marco_elite', type: 'frame', name: 'Marco Elite', price: 600, rarity: 'rare', effect_key: 'elite' },
   { id: 'banner_fuego', type: 'banner', name: 'Banner Fuego', price: 450, rarity: 'rare', effect_key: null },
   { id: 'banner_neon', type: 'banner', name: 'Banner Neón', price: 450, rarity: 'rare', effect_key: null },
-  { id: 'banner_arena', type: 'banner', name: 'Banner Arena', price: 700, rarity: 'epic', effect_key: null },
+  { id: 'banner_arena', type: 'banner', name: 'Banner Cancha', price: 700, rarity: 'epic', effect_key: null },
   { id: 'emote_victoria', type: 'emote', name: 'Victoria 🔥', price: 200, rarity: 'common', effect_key: null },
   { id: 'emote_gg', type: 'emote', name: 'GG 👑', price: 200, rarity: 'common', effect_key: null },
   { id: 'emote_mind_blown', type: 'emote', name: 'Mind Blown 🤯', price: 300, rarity: 'rare', effect_key: null },
