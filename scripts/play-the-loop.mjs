@@ -120,7 +120,7 @@ await step('Beto acepta el duelo', async () => {
   });
   accepted = result;
   const wallet = await walletOf(rival);
-  return `apostó · quedan ${wallet.availableStars} disponibles y ${wallet.reservedStars} reservadas`;
+  return `aceptó sin apostar nada · ${wallet.availableStars} disponibles, ${wallet.reservedStars} reservadas`;
 });
 
 await step('Beto sube la prueba (foto)', async () => {
@@ -192,14 +192,14 @@ await step('el duelo no se liquida antes de tiempo', async () => {
   }
 });
 
-await step('mientras tanto las Stars están a salvo', async () => {
+await step('mientras tanto nadie tiene Stars en juego', async () => {
   const [ana, beto] = await Promise.all([walletOf(challenger), walletOf(rival)]);
-  const payouts = [ana, beto].flatMap((w) => w.history ?? []).filter((e) => e.eventType === 'duel_payout');
-  if (payouts.length !== 0) throw new Error(`pago con el duelo sin resolver: ${payouts.length}`);
-  if (ana.reservedStars !== 100 || beto.reservedStars !== 100) {
-    throw new Error(`esperaba 100 reservadas de cada lado, hay ${ana.reservedStars} y ${beto.reservedStars}`);
+  const rewards = [ana, beto].flatMap((w) => w.history ?? []).filter((e) => e.eventType === 'duel_reward');
+  if (rewards.length !== 0) throw new Error(`premio con el duelo sin resolver: ${rewards.length}`);
+  if (ana.reservedStars !== 0 || beto.reservedStars !== 0) {
+    throw new Error(`no debería haber Stars reservadas, hay ${ana.reservedStars} y ${beto.reservedStars}`);
   }
-  return `100 de cada lado en garantía, cero pagos: el bote está intacto`;
+  return 'cero reservadas, cero premios: las Stars no se apuestan';
 });
 
 await step('el XP se acreditó', async () => {

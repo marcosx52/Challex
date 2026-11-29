@@ -21,18 +21,24 @@ export async function acceptOpenStakedChallenge(client, { challengeId, opponentU
     return { outcome: 'already_matched' };
   }
   if (challenge.status !== 'open') return { outcome: 'already_terminal' };
-  if (Number(challenge.stake_stars) <= 0) return { outcome: 'not_staked' };
+  // Only duels can be accepted. A duel is defined by its timing, not by a stake.
+  if (!challenge.timing_preset) return { outcome: 'not_duel' };
   if (challenge.created_by === opponentUserId) return { outcome: 'self_accept' };
   if (challenge.acceptance_expired) return { outcome: 'expired' };
 
-  const wallet = await client.query(`
-    SELECT available_stars
-    FROM stars_wallets
-    WHERE user_id = $1
-    FOR UPDATE
-  `, [opponentUserId]);
-  if (!wallet.rows[0] || BigInt(wallet.rows[0].available_stars) < BigInt(challenge.stake_stars)) {
-    return { outcome: 'insufficient_stars' };
+  // Duels published before Stars stopped being staked still carry one, and the
+  // opponent matches it so the escrow can release both when the duel closes.
+  const legacyStake = Number(challenge.stake_stars) > 0;
+  if (legacyStake) {
+    const wallet = await client.query(`
+      SELECT available_stars
+      FROM stars_wallets
+      WHERE user_id = $1
+      FOR UPDATE
+    `, [opponentUserId]);
+    if (!wallet.rows[0] || BigInt(wallet.rows[0].available_stars) < BigInt(challenge.stake_stars)) {
+      return { outcome: 'insufficient_stars' };
+    }
   }
 
   const { rows: clockRows } = await client.query('SELECT clock_timestamp() AS current_time');
@@ -49,7 +55,7 @@ export async function acceptOpenStakedChallenge(client, { challengeId, opponentU
   `, [challenge.id, opponentUserId, startsAt, endsAt]);
   if (matchedAt.rowCount !== 1) throw new Error(`Challenge ${challenge.id} lost its open-state lock.`);
 
-  await postStarsTransaction(client, {
+  if (legacyStake) await postStarsTransaction(client, {
     eventKey: `challenge-opponent-reservation:${challenge.id}`,
     eventType: 'stake_reservation',
     subjectUserId: opponentUserId,

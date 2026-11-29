@@ -99,8 +99,6 @@ export async function listOpenTiebreaks(database, { limit = 30, challengeId = nu
       id,
       title: first.title,
       category: first.category,
-      // The whole pot, because that is what the vote is really about.
-      pot: Number(first.stake_stars) * 2,
       closesAt: new Date(window.tiebreakClosesAt).toISOString(),
       remainingMs: remainingMs(first.ends_at, now),
       // Why the duel is here at all, in words the feed can show verbatim.

@@ -19,8 +19,10 @@ const { postStarsTransaction } = await import('../server/stars-ledger.mjs');
  */
 
 const runId = randomUUID().slice(0, 8);
-/** The stake every duel in this file uses. */
-const STAKE = 50;
+/** What a duel grants: Stars are earned, never staked. */
+const WIN = 30;
+const LOSS = 10;
+const TIE = 20;
 const fixtures = ['ana', 'beto', 'cora', ' Outsider'].map((role) => ({
   email: `t020-${role.trim().toLowerCase()}@integration.test`,
   displayName: `T020 ${role.trim()}`,
@@ -55,7 +57,6 @@ async function publish(owner) {
       title: `T020-${runId}-${randomUUID().slice(0, 5)}`,
       description: 'Duelo de integración para comprobar cómo se decide sin jurado.',
       category: 'fitness',
-      stakeStars: STAKE,
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),
@@ -143,6 +144,9 @@ async function cleanupChallenge(challengeId) {
   `, [challengeId]);
   const challenge = rows[0];
   if (!challenge) return;
+  // Duels hold no Stars any more: the platform grants rewards and nothing is in
+  // escrow, so there is nothing to undo.
+  if (Number(challenge.stake_stars) === 0) return;
   if (challenge.status === 'refunded' || challenge.released) return;
 
   const participants = [challenge.created_by, challenge.accepted_by].filter(Boolean);
@@ -223,16 +227,16 @@ test('showing up alone wins the duel: the rival who never uploaded gets nothing'
   assert.equal(body.winnerUserId, ana.user.id);
   assert.equal(body.basis, 'opponent_absent', 'and it says why, rather than looking like a judgement');
 
-  // The whole pot, both stakes, and not a single vote was needed.
-  assert.equal(await balanceOf(ana.user.id), anaBefore + STAKE * 2);
+  // The win, and not a single vote was needed.
+  assert.equal(await balanceOf(ana.user.id), anaBefore + WIN);
   assert.equal(
     await balanceOf(beto.user.id),
     betoBefore,
-    'the player who never showed up is not refunded: showing up has to be worth something',
+    'the player who never showed up earns nothing: showing up has to be worth something',
   );
 });
 
-test('a duel where nobody showed up refunds both stakes', async () => {
+test('a duel where nobody showed up grants nothing and takes nothing', async () => {
   const [ana, beto] = users;
   const duel = await createMatchedDuel(ana, beto);
   const anaBefore = await balanceOf(ana.user.id);
@@ -243,13 +247,11 @@ test('a duel where nobody showed up refunds both stakes', async () => {
   assert.equal(settled.status, 200);
   assert.equal((await settled.json()).basis, 'no_evidence');
 
-  // The balance was read after the stake was reserved, so a refund returns
-  // exactly that stake and nothing more.
-  assert.equal(await balanceOf(ana.user.id), anaBefore + STAKE);
-  assert.equal(await balanceOf(beto.user.id), betoBefore + STAKE);
+  assert.equal(await balanceOf(ana.user.id), anaBefore);
+  assert.equal(await balanceOf(beto.user.id), betoBefore);
 });
 
-test('both showed up and nobody voted: it is a tie and both stakes are refunded', async () => {
+test('both showed up and nobody voted: a tie, and both earn the tie reward', async () => {
   const [ana, beto] = users;
   const duel = await createMatchedDuel(ana, beto);
   await submit(ana, duel.id);
@@ -267,11 +269,11 @@ test('both showed up and nobody voted: it is a tie and both stakes are refunded'
   assert.equal(body.status, 'refunded');
   assert.equal(body.winnerUserId, null, 'a tie has no winner');
   assert.equal(body.tied, true, 'a shared trophy');
-  assert.equal(await balanceOf(ana.user.id), anaBefore + STAKE);
-  assert.equal(await balanceOf(beto.user.id), betoBefore + STAKE);
+  assert.equal(await balanceOf(ana.user.id), anaBefore + TIE);
+  assert.equal(await balanceOf(beto.user.id), betoBefore + TIE);
 });
 
-test('one vote carries the pot when both showed up: no quorum of three any more', async () => {
+test('one vote decides the duel when both showed up: no quorum of three any more', async () => {
   const [ana, beto, cora] = users;
   const duel = await createMatchedDuel(ana, beto);
   const anaProof = await submit(ana, duel.id);
@@ -291,10 +293,12 @@ test('one vote carries the pot when both showed up: no quorum of three any more'
   const body = await settled.json();
   assert.equal(body.basis, 'judged');
   assert.equal(body.winnerUserId, ana.user.id);
-  assert.equal(await balanceOf(ana.user.id), anaBefore + STAKE * 2);
+  // Losing costs nothing and still earns something for playing.
+  assert.equal(body.rewards.find((reward) => reward.userId === beto.user.id).stars, LOSS);
+  assert.equal(await balanceOf(ana.user.id), anaBefore + WIN);
 });
 
-test('a split vote is also a tie, so both stakes are refunded', async () => {
+test('a split vote is also a tie, and both earn the tie reward', async () => {
   const [ana, beto, cora, outsider] = users;
   const duel = await createMatchedDuel(ana, beto);
   const anaProof = await submit(ana, duel.id);
@@ -317,8 +321,8 @@ test('a split vote is also a tie, so both stakes are refunded', async () => {
   assert.equal(body.basis, 'tie');
   assert.equal(body.winnerUserId, null);
   assert.equal(body.tied, true);
-  assert.equal(await balanceOf(ana.user.id), anaBefore + STAKE);
-  assert.equal(await balanceOf(beto.user.id), betoBefore + STAKE);
+  assert.equal(await balanceOf(ana.user.id), anaBefore + TIE);
+  assert.equal(await balanceOf(beto.user.id), betoBefore + TIE);
 });
 
 test('the duel still cannot be settled while it is running', async () => {

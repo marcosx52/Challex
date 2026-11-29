@@ -211,33 +211,24 @@ test('an unknown or retired product is refused', async () => {
   }
 });
 
-test('reserved Stars cannot be spent', async () => {
-  // A 550-Star balance, and 500 of it already reserved in a live stake. 450 is
-  // not a valid stake: the supported set is 50, 100, 250 and 500.
-  const user = await signUp('Shop Reserved', 550);
+test('publishing a duel reserves nothing, so the whole balance stays spendable', async () => {
+  // Stars are not staked any more: a live duel holds none of them.
+  const user = await signUp('Shop Duel', 550);
   const challenge = await (await fetch(`${baseUrl}/api/challenges`, {
     method: 'POST',
     headers: { ...user.headers, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      title: `Shop stake ${randomUUID().slice(0, 6)}`,
-      description: 'Un reto cuyo stake queda reservado.',
+      title: `Shop duel ${randomUUID().slice(0, 6)}`,
+      description: 'Un duelo que no reserva Stars.',
       category: 'fitness',
-      stakeStars: 500,
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),
   })).json();
 
   assert.equal(challenge.id.length > 0, true);
-  const wallet = await balanceOf(user.id);
-  assert.equal(wallet.reserved, '500');
-
-  // Only 50 are spendable, and the cheapest item costs 200.
-  const response = await buy(user, 'emote_gg');
-  assert.equal(response.status, 409, 'reserved Stars are not spendable');
-  const after = await balanceOf(user.id);
-  assert.equal(after.reserved, '500', 'the reservation is intact');
-  assert.equal(Number(after.available), 50);
+  assert.equal((await balanceOf(user.id)).reserved, '0');
+  assert.equal((await buy(user, 'emote_gg')).status, 201, 'the Stars a duel used to lock are spendable');
 });
 
 test('a boost is repeatable and restarts its own clock', async () => {

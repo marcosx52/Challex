@@ -19,10 +19,10 @@ type Slide = {
  * These five slides used to say "Retá. Ganá. Subí de nivel." and promise "recompensas
  * reales". Neither survived contact with the product. The subtitle never explained
  * what a duel is, and no screen anywhere said the one thing that matters most to
- * somebody about to stake Stars: **if you do not upload a proof, you lose them.**
+ * somebody in a duel: **if you do not upload a proof and your rival does, you lose.**
  *
- * That is not a small omission. It is the risk, and the whole product is a bet, so
- * a player who does not learn it here learns it by losing. It is now slide three.
+ * Stars are never staked any more (they are earned by playing), so slide one says
+ * there is nothing to bet and slide four says losing costs nothing.
  *
  * Slide two says each player judges the other's proof, because in a duel that is
  * literally true — only a community tiebreak involves anybody else — and the old
@@ -38,8 +38,8 @@ type Slide = {
  */
 export const ONBOARDING_SLIDES: Slide[] = [
   {
-    title: 'Retá a alguien.\nApuesten Stars.',
-    subtitle: 'Un duelo son dos personas que ponen la misma cantidad de Stars en juego.',
+    title: 'Retá a alguien.\nJueguen por la gloria.',
+    subtitle: 'Un duelo son dos personas haciendo el mismo reto. No se apuesta nada.',
     icon: 'sword',
     gradient: ['#FF5A1F', '#FF2E66'],
   },
@@ -50,14 +50,14 @@ export const ONBOARDING_SLIDES: Slide[] = [
     gradient: ['#8A4DFF', '#FF3D81'],
   },
   {
-    title: 'Si no subís nada,\nperdés tus Stars.',
-    subtitle: 'Si nadie sube, se devuelve todo. Si subís vos y el otro no, ganás.',
+    title: 'Si no subís nada,\nel duelo es del otro.',
+    subtitle: 'Si subís vos y el otro no, ganás. Si nadie sube, no hay resultado.',
     icon: 'shield',
     gradient: ['#00C2A8', '#1E7BE8'],
   },
   {
-    title: 'Ganá Stars.\nGastalos en la tienda.',
-    subtitle: 'Marcos, insignias y cosas para tu perfil. No tienen plata atrás.',
+    title: 'Jugá y sumá Stars.\nSubí de nivel.',
+    subtitle: 'Jugar suma, ganar suma más y perder no te saca nada. No tienen plata atrás.',
     icon: 'star',
     gradient: ['#FFD83D', '#FF6B1F'],
   },

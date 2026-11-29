@@ -107,9 +107,8 @@ async function publish(token, details = {}) {
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({
       title: `T007-${runId}-challenge-${randomUUID().slice(0, 8)}`,
-      description: 'Reto de integración para reservar Stars.',
+      description: 'Reto de integración para publicar un duelo.',
       category: 'fitness',
-      stakeStars: 50,
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
       ...details,
@@ -117,34 +116,57 @@ async function publish(token, details = {}) {
   });
 }
 
-test('publishing reserves Stars atomically, enforces timing and concurrent balance, and rolls back DB failures', async () => {
+async function walletOf(userId) {
+  const { rows } = await pool.query(`
+    SELECT available_stars::text AS available, reserved_stars::text AS reserved
+    FROM stars_wallets WHERE user_id = $1
+  `, [userId]);
+  return rows[0];
+}
+
+test('publishing a duel takes no stake, enforces timing, and rolls back DB failures', async () => {
+  const before = await walletOf(creator.user.id);
+
+  // A client that still sends a stake gets a duel without one: Stars are never bet.
   const first = await publish(creator.token, { stakeStars: 50 });
   assert.equal(first.status, 201);
   const created = await first.json();
-  assert.equal(created.stakeStars, 50);
+  assert.equal(created.stakeStars, 0);
   assert.equal(created.timingPreset, 'immediate');
   assert.equal(created.creatorTimezone, 'America/Argentina/Buenos_Aires');
   assert.ok(created.acceptanceExpiresAt);
   const details = await fetch(`${baseUrl}/api/challenges/${created.id}`);
   assert.equal(details.status, 200);
-  assert.equal((await details.json()).stakeStars, 50);
-  const blockedCancel = await fetch(`${baseUrl}/api/challenges/${created.id}/cancel`, {
+  assert.equal((await details.json()).stakeStars, 0);
+  const { rows: events } = await pool.query(
+    'SELECT count(*)::int AS count FROM stars_ledger_transactions WHERE challenge_id = $1',
+    [created.id],
+  );
+  assert.equal(events[0].count, 0, 'publishing writes nothing to the ledger');
+  assert.deepEqual(await walletOf(creator.user.id), before, 'and moves no Stars');
+
+  const cancelled = await fetch(`${baseUrl}/api/challenges/${created.id}/cancel`, {
     method: 'POST', headers: { Authorization: `Bearer ${creator.token}` },
   });
-  assert.equal(blockedCancel.status, 200);
-  assert.deepEqual(await blockedCancel.json(), { status: 'cancelled', refundedStars: 50 });
+  assert.equal(cancelled.status, 200);
+  assert.deepEqual(await cancelled.json(), { status: 'cancelled', refundedStars: 0 });
   await assert.rejects(
     pool.query('UPDATE challenges SET stake_stars = 100 WHERE id = $1', [created.id]),
     (error) => error.code === '23514',
   );
-  const afterCancel = await pool.query(`
-    SELECT available_stars::text AS available, reserved_stars::text AS reserved
-    FROM stars_wallets WHERE user_id = $1
-  `, [creator.user.id]);
-  assert.deepEqual(afterCancel.rows[0], { available: '500', reserved: '0' });
+
+  // The database itself refuses a new staked row, whatever the server does.
+  await assert.rejects(
+    pool.query(`
+      INSERT INTO challenges (slug, title, description, category, visibility, reward_stars,
+        starts_at, ends_at, created_by, stake_stars, timing_preset, creator_timezone, acceptance_expires_at)
+      VALUES ($1, 'T007 staked', 'Un duelo con apuesta directa.', 'fitness', 'open', 0,
+        now(), now() + interval '1 day', $2, 50, 'immediate', 'UTC', now() + interval '1 day')
+    `, [`community-t007-${runId}`, creator.user.id]),
+    (error) => error.code === '23514',
+  );
 
   const scheduled = await publish(creator.token, {
-    stakeStars: 50,
     timingPreset: 'next_hour',
     title: `T007-${runId}-next-hour-${randomUUID().slice(0, 8)}`,
   });
@@ -153,31 +175,15 @@ test('publishing reserves Stars atomically, enforces timing and concurrent balan
   assert.ok(Date.parse(scheduledChallenge.evidenceStartsAt) > Date.now());
   assert.equal(scheduledChallenge.acceptanceExpiresAt, scheduledChallenge.evidenceStartsAt);
 
-  const concurrent = await Promise.all([
-    publish(creator.token, { stakeStars: 250 }),
-    publish(creator.token, { stakeStars: 250 }),
-  ]);
-  assert.deepEqual(concurrent.map((response) => response.status).sort(), [201, 409]);
+  // Nothing to run out of: several duels can be published at once.
+  const concurrent = await Promise.all([publish(creator.token), publish(creator.token)]);
+  assert.deepEqual(concurrent.map((response) => response.status), [201, 201]);
 
-  const insufficient = await publish(creator.token, { stakeStars: 250 });
-  assert.equal(insufficient.status, 409);
-
-  const creatorState = await pool.query(`
-    SELECT wallet.available_stars::text AS available, wallet.reserved_stars::text AS reserved,
-           count(DISTINCT challenge.id)::int AS challenge_count,
-           count(DISTINCT transaction.id)::int AS reservation_count
-    FROM stars_wallets wallet
-    LEFT JOIN challenges challenge ON challenge.created_by = wallet.user_id
-      AND challenge.slug LIKE 'community-%'
-    LEFT JOIN stars_ledger_transactions transaction ON transaction.challenge_id = challenge.id
-      AND transaction.event_type = 'stake_reservation'
-    WHERE wallet.user_id = $1
-      AND challenge.title LIKE $2
-    GROUP BY wallet.user_id, wallet.available_stars, wallet.reserved_stars
-  `, [creator.user.id, `T007-${runId}-%`]);
-  assert.deepEqual(creatorState.rows[0], {
-    available: '200', reserved: '300', challenge_count: 3, reservation_count: 3,
-  });
+  const countMine = async () => (await pool.query(
+    'SELECT count(*)::int AS n FROM challenges WHERE created_by = $1 AND title LIKE $2',
+    [creator.user.id, `T007-${runId}-%`],
+  )).rows[0].n;
+  const beforeFailure = await countMine();
 
   await pool.query(`
     CREATE OR REPLACE FUNCTION test_t007_reject_challenge_insert() RETURNS trigger
@@ -197,38 +203,21 @@ test('publishing reserves Stars atomically, enforces timing and concurrent balan
     console.error = () => {};
     const failure = await publish(creator.token, { title: `T007-forced-database-failure-${runId}` });
     assert.equal(failure.status, 500);
-    const rollbackState = await pool.query(`
-      SELECT wallet.available_stars::text AS available, wallet.reserved_stars::text AS reserved,
-             count(DISTINCT challenge.id)::int AS challenge_count,
-             count(DISTINCT transaction.id)::int AS reservation_count
-      FROM stars_wallets wallet
-      LEFT JOIN challenges challenge ON challenge.created_by = wallet.user_id
-      LEFT JOIN stars_ledger_transactions transaction ON transaction.challenge_id = challenge.id
-        AND transaction.event_type = 'stake_reservation'
-      WHERE wallet.user_id = $1
-        AND challenge.title LIKE $2
-      GROUP BY wallet.user_id, wallet.available_stars, wallet.reserved_stars
-    `, [creator.user.id, `T007-${runId}-%`]);
-    assert.deepEqual(rollbackState.rows[0], {
-      available: '200', reserved: '300', challenge_count: 3, reservation_count: 3,
-    });
+    assert.equal(await countMine(), beforeFailure, 'a failed publish leaves nothing behind');
+    assert.deepEqual(await walletOf(creator.user.id), before);
   } finally {
     console.error = originalConsoleError;
     await pool.query('DROP TRIGGER IF EXISTS test_t007_reject_challenge_insert ON challenges');
     await pool.query('DROP FUNCTION IF EXISTS test_t007_reject_challenge_insert()');
   }
+  await pool.query("UPDATE challenges SET status = 'cancelled' WHERE created_by = $1 AND status = 'open' AND title LIKE 'T007%'", [creator.user.id]);
 });
 
-test('challenge publishing rejects unsupported stakes and timing presets without side effects', async () => {
-  const invalidStake = await publish(creator.token, { stakeStars: 75 });
-  assert.equal(invalidStake.status, 400);
+test('challenge publishing rejects unsupported timing presets without side effects', async () => {
+  const before = await walletOf(creator.user.id);
   const invalidPreset = await publish(creator.token, { timingPreset: 'monthly' });
   assert.equal(invalidPreset.status, 400);
   const invalidTimezone = await publish(creator.token, { creatorTimezone: 'Mars/Olympus' });
   assert.equal(invalidTimezone.status, 400);
-  const balance = await pool.query(`
-    SELECT available_stars::text AS available, reserved_stars::text AS reserved
-    FROM stars_wallets WHERE user_id = $1
-  `, [creator.user.id]);
-  assert.deepEqual(balance.rows[0], { available: '200', reserved: '300' });
+  assert.deepEqual(await walletOf(creator.user.id), before);
 });

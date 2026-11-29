@@ -62,15 +62,14 @@ async function releaseFixtureReservations(userId) {
   }
 }
 
-async function publish(token, kind, stakeStars = 50) {
+async function publish(token, kind) {
   const response = await fetch(`${baseUrl}/api/challenges`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({
       title: `T008-${runId}-${kind}`,
-      description: 'Reto de integración para probar la devolución de Stars.',
+      description: 'Reto de integración para probar el cierre de retos.',
       category: 'fitness',
-      stakeStars,
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),
@@ -99,12 +98,15 @@ async function walletState() {
   return rows[0];
 }
 
-async function refundCount(challengeId) {
+async function ledgerCount(challengeId) {
   const { rows } = await pool.query(`
-    SELECT count(*)::int AS count FROM stars_ledger_transactions
-    WHERE challenge_id = $1 AND event_type = 'stake_release'
+    SELECT count(*)::int AS count FROM stars_ledger_transactions WHERE challenge_id = $1
   `, [challengeId]);
   return rows[0].count;
+}
+
+async function statusOf(challengeId) {
+  return (await pool.query('SELECT status FROM challenges WHERE id = $1', [challengeId])).rows[0].status;
 }
 
 before(async () => {
@@ -149,40 +151,36 @@ after(async () => {
   await pool.end();
 });
 
-test('cancellation and unmatched expiry return a stake once, including competing and failing paths', async () => {
+test('cancellation and unmatched expiry close a duel once, including competing and failing paths, and move no Stars', async () => {
+  const before = await walletState();
+
   const cancelled = await publish(owner.token, 'double-cancel');
   const duplicateCancels = await Promise.all([
     cancel(owner.token, cancelled.id),
     cancel(owner.token, cancelled.id),
   ]);
   assert.deepEqual(duplicateCancels.map((response) => response.status).sort(), [200, 409]);
-  assert.equal((await walletState()).available, '500');
-  assert.equal((await walletState()).reserved, '0');
-  assert.equal(await refundCount(cancelled.id), 1);
+  assert.equal(await statusOf(cancelled.id), 'cancelled');
 
-  const expired = await publish(owner.token, 'expiry', 100);
+  const expired = await publish(owner.token, 'expiry');
   const cutoff = new Date(Date.now() + 48 * 60 * 60 * 1000);
   const firstSweep = await expireUnmatchedChallenges(pool, { now: cutoff, challengeIds: [expired.id] });
-  assert.deepEqual(firstSweep, [{ id: expired.id, status: 'expired', refundedStars: 100 }]);
+  assert.deepEqual(firstSweep, [{ id: expired.id, status: 'expired', refundedStars: 0 }]);
   assert.deepEqual(await expireUnmatchedChallenges(pool, { now: cutoff, challengeIds: [expired.id] }), []);
-  assert.equal(await refundCount(expired.id), 1);
-  assert.deepEqual(await walletState(), { available: '500', reserved: '0' });
+  assert.equal(await statusOf(expired.id), 'expired');
   const afterExpiryCancel = await cancel(owner.token, expired.id);
   assert.equal(afterExpiryCancel.status, 409);
 
-  const raced = await publish(owner.token, 'cancel-expiry-race', 100);
+  const raced = await publish(owner.token, 'cancel-expiry-race');
   const [racedCancel, racedSweep] = await Promise.all([
     cancel(owner.token, raced.id),
     expireUnmatchedChallenges(pool, { now: new Date(Date.now() + 48 * 60 * 60 * 1000), challengeIds: [raced.id] }),
   ]);
   assert.ok([200, 409].includes(racedCancel.status));
   assert.ok(racedSweep.length === 0 || racedSweep.some((item) => item.id === raced.id));
-  const racedChallenge = await pool.query('SELECT status FROM challenges WHERE id = $1', [raced.id]);
-  assert.ok(['cancelled', 'expired'].includes(racedChallenge.rows[0].status));
-  assert.equal(await refundCount(raced.id), 1);
-  assert.deepEqual(await walletState(), { available: '500', reserved: '0' });
+  assert.ok(['cancelled', 'expired'].includes(await statusOf(raced.id)));
 
-  const matched = await publish(owner.token, 'matched-no-refund');
+  const matched = await publish(owner.token, 'matched-no-cancel');
   assert.equal((await accept(opponent.token, matched.id)).status, 201);
   const unauthenticated = await fetch(`${baseUrl}/api/challenges/${matched.id}/cancel`, { method: 'POST' });
   assert.equal(unauthenticated.status, 401);
@@ -190,10 +188,14 @@ test('cancellation and unmatched expiry return a stake once, including competing
   assert.equal((await expireUnmatchedChallenges(pool, {
     now: new Date(Date.now() + 48 * 60 * 60 * 1000), challengeIds: [matched.id],
   })).some((item) => item.id === matched.id), false);
-  assert.equal(await refundCount(matched.id), 0);
-  assert.deepEqual(await walletState(), { available: '450', reserved: '50' });
+  assert.equal(await statusOf(matched.id), 'matched');
 
-  const failure = await publish(owner.token, 'forced-refund-failure');
+  for (const id of [cancelled.id, expired.id, raced.id, matched.id]) {
+    assert.equal(await ledgerCount(id), 0, 'closing a duel writes nothing to the ledger');
+  }
+  assert.deepEqual(await walletState(), before, 'and no Stars moved');
+
+  const failure = await publish(owner.token, 'forced-cancel-failure');
   await pool.query(`
     CREATE OR REPLACE FUNCTION test_t008_reject_terminal_transition() RETURNS trigger
     LANGUAGE plpgsql AS $$
@@ -211,13 +213,12 @@ test('cancellation and unmatched expiry return a stake once, including competing
   try {
     console.error = () => {};
     assert.equal((await cancel(owner.token, failure.id)).status, 500);
-    assert.equal(await refundCount(failure.id), 0);
-    const status = await pool.query('SELECT status FROM challenges WHERE id = $1', [failure.id]);
-    assert.equal(status.rows[0].status, 'open');
-    assert.deepEqual(await walletState(), { available: '400', reserved: '100' });
+    assert.equal(await statusOf(failure.id), 'open');
   } finally {
     console.error = originalConsoleError;
     await pool.query('DROP TRIGGER IF EXISTS test_t008_reject_terminal_transition ON challenges');
     await pool.query('DROP FUNCTION IF EXISTS test_t008_reject_terminal_transition()');
   }
+  await pool.query("UPDATE challenges SET status = 'cancelled' WHERE id = $1", [failure.id]);
+  await pool.query("UPDATE challenges SET starts_at=now()+interval '1 hour', ends_at=now()+interval '2 hours' WHERE id = $1", [matched.id]);
 });

@@ -37,7 +37,7 @@ function publish(owner, timingPreset = 'immediate') {
     body: JSON.stringify({
       title: `T010-${runId}-${randomUUID().slice(0, 5)}`,
       description: 'Prueba de evidencia, plazos y votos con terminos compartidos.',
-      category: 'fitness', stakeStars: 50, timingPreset,
+      category: 'fitness', timingPreset,
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),
   });
@@ -77,6 +77,8 @@ async function cleanupChallenge(challengeId) {
   `, [challengeId]);
   const item = rows[0];
   if (!item) return;
+  // Duels hold no Stars any more, so there is no escrow to undo.
+  if (Number(item.stake_stars) === 0) return;
 
   const files = await pool.query(`
     SELECT storage_key FROM challenge_evidence WHERE challenge_id = $1 AND storage_key IS NOT NULL

@@ -11,9 +11,8 @@ test('next-hour preset finds the next full clock hour in the selected timezone',
   assert.equal(india.toISOString(), '2026-09-27T12:30:00.000Z');
 });
 
-test('timing resolver enforces supported stakes, presets, and IANA timezones', () => {
+test('timing resolver enforces presets and IANA timezones, and never takes a stake', () => {
   const input = {
-    stakeStars: 250,
     timingPreset: 'daily',
     creatorTimezone: 'America/Argentina/Buenos_Aires',
   };
@@ -22,7 +21,9 @@ test('timing resolver enforces supported stakes, presets, and IANA timezones', (
   assert.equal(result.value.acceptanceExpiresAt.toISOString(), '2026-09-28T12:00:00.000Z');
   assert.equal(result.value.evidenceStartsAt, null);
   assert.equal(result.value.acceptanceExpiryPolicy, '24_hours_after_publication');
-  assert.ok(resolveChallengeTiming({ ...input, stakeStars: 75 }, now).error);
+  assert.equal(result.value.stakeStars, 0, 'Stars are earned, never staked');
+  // A stake sent by an old client is ignored rather than honoured.
+  assert.equal(resolveChallengeTiming({ ...input, stakeStars: 250 }, now).value.stakeStars, 0);
   assert.ok(resolveChallengeTiming({ ...input, timingPreset: 'monthly' }, now).error);
   assert.ok(resolveChallengeTiming({ ...input, creatorTimezone: 'Mars/Olympus' }, now).error);
 });

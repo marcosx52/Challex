@@ -12,7 +12,6 @@ import {
   Eyebrow,
   Icon,
   SectionHeader,
-  StarsValue,
   Text,
   TopBar,
 } from '@/components/ui';
@@ -22,7 +21,6 @@ const categories = challengeTopics;
 type CreatedChallenge = { id: string };
 type TimingPreset = 'immediate' | 'next_hour' | 'daily' | 'weekly';
 
-const stakes = [50, 100, 250, 500];
 
 const inspirations: {
   id: string;
@@ -91,7 +89,6 @@ export default function CreateChallengeScreen() {
     challengeTopics.some((topic) => topic.id === rematch.rematchCategory) ? rematch.rematchCategory! : 'fitness'
   ));
   const [selectedInspiration, setSelectedInspiration] = useState<string | null>(null);
-  const [stakeStars, setStakeStars] = useState(50);
   const [timingPreset, setTimingPreset] = useState<TimingPreset>('immediate');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -151,7 +148,7 @@ export default function CreateChallengeScreen() {
       const response = await apiFetch('/api/challenges', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, description, category, stakeStars, timingPreset, creatorTimezone }),
+        body: JSON.stringify({ title, description, category, timingPreset, creatorTimezone }),
       });
       const result = (await response.json()) as CreatedChallenge & { error?: string };
       if (!response.ok) throw new Error(result.error || 'No se pudo publicar el reto.');
@@ -372,115 +369,13 @@ export default function CreateChallengeScreen() {
                   </View>
                 </View>
 
-                {/* Stake — spec 7.3, gold panel with total pot */}
-                <View
-                  style={{
-                    borderRadius: 16,
-                    borderWidth: 1.5,
-                    borderColor: 'rgba(255,201,61,0.35)',
-                    padding: sp(16),
-                    gap: sp(14),
-                  }}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <View style={{ gap: 6 }}>
-                      <Eyebrow color={theme.gold} size={10}>
-                        Tu apuesta
-                      </Eyebrow>
-                      <StarsValue value={stakeStars} size={24} glow />
-                    </View>
-                    <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                      <Eyebrow color={theme.gold} size={10}>
-                        Pozo total
-                      </Eyebrow>
-                      <StarsValue value={stakeStars * 2} size={18} />
-                    </View>
-                  </View>
-                  <View style={{ flexDirection: 'row', gap: sp(8) }}>
-                    {stakes.map((amount) => {
-                      const selected = amount === stakeStars;
-                      return (
-                        <Pressable
-                          key={amount}
-                          onPress={() => setStakeStars(amount)}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected }}
-                          style={{
-                            flex: 1,
-                            height: 30,
-                            borderRadius: 8,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            backgroundColor: selected ? theme.gold : theme.cardSoft,
-                          }}
-                        >
-                          <Text display weight="800" size={12} color={selected ? '#1A0F08' : theme.textMuted}>
-                            {amount}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
-
-                <View style={{ gap: sp(10) }}>
-                  <Eyebrow>Cuándo se juega</Eyebrow>
-                  <View style={{ gap: sp(8) }}>
-                    {timings.map((item) => {
-                      const selected = item.id === timingPreset;
-                      return (
-                        <Pressable
-                          key={item.id}
-                          onPress={() => setTimingPreset(item.id)}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected }}
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: sp(12),
-                            minHeight: 54,
-                            paddingHorizontal: sp(14),
-                            borderRadius: 14,
-                            borderWidth: selected ? 1.5 : 1,
-                            borderColor: selected ? theme.primary : theme.border,
-                            backgroundColor: selected ? `${theme.primary}18` : theme.card,
-                          }}
-                        >
-                          <View
-                            style={{
-                              width: 20,
-                              height: 20,
-                              borderRadius: 10,
-                              borderWidth: 2,
-                              borderColor: selected ? theme.primary : theme.border,
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            {selected ? (
-                              <View
-                                style={{
-                                  width: 8,
-                                  height: 8,
-                                  borderRadius: 4,
-                                  backgroundColor: theme.primary,
-                                }}
-                              />
-                            ) : null}
-                          </View>
-                          <View style={{ flex: 1, gap: 3 }}>
-                            <Text display weight="800" size={13} color={selected ? theme.primary : theme.text}>
-                              {item.label}
-                            </Text>
-                            <Text size={11} color={theme.textMuted}>
-                              {item.description}
-                            </Text>
-                          </View>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
+                {/* What is at stake: nothing but the glory. Stars are earned, never bet. */}
+                <Card variant="soft" style={{ flexDirection: 'row', gap: sp(10) }}>
+                  <Icon name="medal" size={18} color={theme.gold} />
+                  <Text size={12} color={theme.textMuted} style={{ flex: 1, lineHeight: 17 }}>
+                    No se apuesta nada. Jugar suma Stars a los dos y ganar suma más. Si quieren un premio, arréglenlo entre ustedes.
+                  </Text>
+                </Card>
 
                 <Card variant="soft" style={{ flexDirection: 'row', gap: sp(10) }}>
                   <Icon name="clock" size={18} color={theme.primary} />
@@ -491,7 +386,7 @@ export default function CreateChallengeScreen() {
                         : `${timingPreview.duration}. Si nadie acepta, el reto cierra ${formatLocalDate(timingPreview.acceptanceExpiresAt, creatorTimezone)}.`}
                     </Text>
                     <Text size={11} color={theme.textDim}>
-                      Zona horaria: {creatorTimezone}. La apuesta queda reservada al publicar.
+                      Zona horaria: {creatorTimezone}.
                     </Text>
                   </View>
                 </Card>
@@ -508,28 +403,6 @@ export default function CreateChallengeScreen() {
                     <Text display weight="800" size={18} numberOfLines={2}>
                       {title || 'Tu reto aparecerá acá'}
                     </Text>
-                    <View style={{ height: 1, backgroundColor: theme.border }} />
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Text display uppercase weight="800" size={11} color={theme.textMuted} tracking={0.04}>
-                        Tu apuesta
-                      </Text>
-                      <StarsValue value={stakeStars} size={15} />
-                    </View>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        borderTopWidth: 1,
-                        borderTopColor: theme.border,
-                        paddingTop: sp(12),
-                      }}
-                    >
-                      <Text display uppercase weight="800" size={13} tracking={0.04}>
-                        Pozo total
-                      </Text>
-                      <StarsValue value={stakeStars * 2} size={18} glow />
-                    </View>
                   </View>
                 </Card>
 
@@ -541,7 +414,7 @@ export default function CreateChallengeScreen() {
 
                 <Button label="Lanzar reto" icon="sword" size="lg" variant="gold" full loading={busy} onPress={() => void publish()} />
                 <Text size={11} color={theme.textDim} style={{ textAlign: 'center' }}>
-                  Las Stars se bloquean hasta que termine el reto.
+                  Ganar suma ⭐ 30, jugar suma ⭐ 10 y empatar suma ⭐ 20 a cada uno.
                 </Text>
               </View>
             </View>

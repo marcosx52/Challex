@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 
 import { useTiebreaks, type Tiebreak } from '@/auth/useTiebreaks';
 import { useSp, useTheme } from '@/theme';
-import { Button, Card, Eyebrow, Icon, IconButton, StarsValue, Text, TopBar } from '@/components/ui';
+import { Button, Card, Eyebrow, Icon, IconButton, Text, TopBar } from '@/components/ui';
 
 /**
  * The community round, made visible.
@@ -30,8 +30,8 @@ function SideRow({
 }) {
   const theme = useTheme();
   const sp = useSp();
-  // A duel nobody has voted on stays anonymous: publishing two friends with a
-  // 500-Star pot before they had a say is not a small thing.
+  // A duel nobody has voted on stays anonymous: publishing two friends' names
+  // before they had a say is not a small thing.
   const label = side.displayName ?? (side.role === 'challenger' ? 'Desafío' : 'Reto');
 
   return (
@@ -172,7 +172,6 @@ export default function TiebreaksScreen() {
                   <Text display weight="800" size={15} numberOfLines={2} style={{ flex: 1 }}>
                     {duel.title}
                   </Text>
-                  <StarsValue value={duel.pot} size={16} color={theme.gold} />
                 </View>
                 <Text size={12} color={theme.textMuted} style={{ lineHeight: 18 }}>
                   {duel.reason}

@@ -8,6 +8,9 @@ const EVENT_TYPES = new Set([
   // Stars leaving the stakeable economy for a cosmetic. Terminal by rule: there
   // is no refund or resale event type, and none may be added.
   'shop_purchase',
+  // Stars a duel grants for playing and winning. Issued by the platform: no
+  // player ever pays another.
+  'duel_reward',
 ]);
 
 export async function ensureUserStarsAccount(client, userId) {

@@ -15,7 +15,6 @@ export interface Tiebreak {
   id: string;
   title: string;
   category: string;
-  pot: number;
   closesAt: string;
   remainingMs: number;
   reason: string;
