@@ -47,18 +47,25 @@ export const DUEL_PHASE = Object.freeze({
   final: 'final',
 });
 
-/** Every boundary of a duel, derived once so callers cannot disagree. */
-export function duelWindows(endsAt) {
+/**
+ * Every boundary of a duel, derived once so callers cannot disagree.
+ *
+ * A group duel has no community round: the group is the jury, and its duels are
+ * private, so strangers never see them. Its tiebreak window is empty and the
+ * duel is final the moment the group's 24 hours run out. Pass
+ * `{ group: true }` for those, or read `{ group: challenge.group_id != null }`.
+ */
+export function duelWindows(endsAt, { group = false } = {}) {
   const runningUntil = new Date(endsAt).getTime();
   const votingOpensAt = runningUntil;
   const votingClosesAt = votingOpensAt + VOTING_WINDOW_MS;
   const tiebreakOpensAt = votingClosesAt;
-  const tiebreakClosesAt = tiebreakOpensAt + TIEBREAK_WINDOW_MS;
+  const tiebreakClosesAt = tiebreakOpensAt + (group ? 0 : TIEBREAK_WINDOW_MS);
   return { votingOpensAt, votingClosesAt, tiebreakOpensAt, tiebreakClosesAt, closedAt: tiebreakClosesAt };
 }
 
-export function duelPhase(endsAt, now = Date.now()) {
-  const { votingOpensAt, votingClosesAt, tiebreakOpensAt, tiebreakClosesAt } = duelWindows(endsAt);
+export function duelPhase(endsAt, now = Date.now(), { group = false } = {}) {
+  const { votingOpensAt, votingClosesAt, tiebreakClosesAt } = duelWindows(endsAt, { group });
   const at = now instanceof Date ? now.getTime() : now;
   if (at < votingOpensAt) return DUEL_PHASE.running;
   if (at < votingClosesAt) return DUEL_PHASE.voting;

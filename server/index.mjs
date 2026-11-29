@@ -1595,7 +1595,8 @@ app.get('/api/challenges/:id/evidence', requireAuth, async (request, response) =
     return;
   }
   const { rows: challengeRows } = await pool.query(`
-    SELECT participation_mode, status, created_by, accepted_by, starts_at, ends_at
+    SELECT participation_mode, status, created_by, accepted_by, starts_at, ends_at, group_id,
+           (SELECT count(*)::int FROM group_members m WHERE m.group_id = c.group_id) AS group_size
     FROM challenges c WHERE id = $1 AND ${challengeVisibleTo('$2')}
   `, [request.params.id, request.authUser.id]);
   const challenge = challengeRows[0];
@@ -1608,6 +1609,7 @@ app.get('/api/challenges/:id/evidence', requireAuth, async (request, response) =
   const endsAt = new Date(challenge.ends_at).getTime();
   const inVotingWindow = now >= endsAt && now < endsAt + 24 * 60 * 60 * 1000;
   const participant = [challenge.created_by, challenge.accepted_by].includes(request.authUser.id);
+  const inGroup = challenge.group_id !== null;
   const canInspectOwnEvidence = now >= startsAt && now <= endsAt
     && (challenge.participation_mode === 'weekly' ? challenge.status === 'open' : challenge.status === 'matched' && participant);
   if (!inVotingWindow && !canInspectOwnEvidence) {
@@ -1640,6 +1642,7 @@ app.get('/api/challenges/:id/evidence', requireAuth, async (request, response) =
   response.setHeader('Cache-Control', 'private, no-store');
   response.json({
     votingClosesAt: new Date(endsAt + 24 * 60 * 60 * 1000),
+    groupVote: inGroup,
     evidence: rows.map((item) => ({
       id: item.id,
       participantUserId: item.participant_user_id,
@@ -1650,9 +1653,12 @@ app.get('/api/challenges/:id/evidence', requireAuth, async (request, response) =
       voteCount: item.vote_count,
       validCount: item.valid_count,
       myVote: item.my_vote,
-      canVote: inVotingWindow && (challenge.participation_mode === 'weekly'
+      // In a group every member judges every proof but their own, the rival
+      // included. Elsewhere the two players leave the judging to others.
+      canVote: inVotingWindow && (challenge.participation_mode === 'weekly' || inGroup
         ? item.participant_user_id !== request.authUser.id
         : !participant) && item.participant_user_id !== request.authUser.id && item.my_vote === null,
+      eligibleVoters: inGroup ? Math.max(0, challenge.group_size - 1) : null,
       mediaUrl: inVotingWindow && item.has_media ? `/api/challenges/${request.params.id}/evidence/${item.id}/media` : null,
     })),
   });

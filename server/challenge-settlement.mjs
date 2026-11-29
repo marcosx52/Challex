@@ -65,7 +65,7 @@ function proofOutcome(proofs) {
 export async function settleChallenge(client, challengeId, { requesterUserId = null } = {}) {
   const { rows } = await client.query(`
     SELECT id, created_by, accepted_by, stake_stars, status, winner_user_id,
-           settled_at, settlement_event_key, ends_at,
+           settled_at, settlement_event_key, ends_at, group_id,
            clock_timestamp() AS current_time
     FROM challenges WHERE id = $1 FOR UPDATE
   `, [challengeId]);
@@ -85,8 +85,11 @@ export async function settleChallenge(client, challengeId, { requesterUserId = n
   }
   if (challenge.status !== 'matched') return { outcome: 'not_ready' };
   const now = new Date(challenge.current_time).getTime();
-  const windows = duelWindows(challenge.ends_at);
-  const phase = duelPhase(challenge.ends_at, now);
+  // A group duel is judged by its group alone and is final when the group's
+  // 24 hours close: no community round, so a level result there is a tie.
+  const group = challenge.group_id !== null;
+  const windows = duelWindows(challenge.ends_at, { group });
+  const phase = duelPhase(challenge.ends_at, now, { group });
   if (phase === DUEL_PHASE.running || phase === DUEL_PHASE.voting) return { outcome: 'not_ready' };
 
   // The tally carries three numbers per proof: everything cast, and separately
