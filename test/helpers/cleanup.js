@@ -98,6 +98,9 @@ export async function deleteTestUsers(database, userIds) {
     await client.query('DELETE FROM stars_ledger_transactions WHERE id IN (SELECT id FROM doomed_transactions)');
     await client.query('DELETE FROM stars_ledger_accounts WHERE id IN (SELECT id FROM doomed_accounts)');
     await client.query('DELETE FROM challenges WHERE id IN (SELECT id FROM doomed_challenges)');
+    // Groups the doomed users created go with them (members cascade). A group
+    // challenge by a surviving user would block this, which no test creates.
+    await client.query('DELETE FROM groups WHERE created_by IN (SELECT id FROM doomed)');
 
     await client.query('DELETE FROM xp_awards WHERE user_id IN (SELECT id FROM doomed)');
     await client.query('DELETE FROM xp_daily_caps WHERE user_id IN (SELECT id FROM doomed)');

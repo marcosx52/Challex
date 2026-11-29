@@ -1,9 +1,10 @@
 import { postStarsTransaction } from './stars-ledger.mjs';
 import { CHALLENGE_TIMING_PRESETS } from './challenge-timing.mjs';
+import { isGroupMember } from './groups.mjs';
 
 export async function acceptOpenStakedChallenge(client, { challengeId, opponentUserId }) {
   const { rows } = await client.query(`
-    SELECT id, created_by, stake_stars, status, accepted_by, matched_at,
+    SELECT id, created_by, stake_stars, status, accepted_by, matched_at, group_id,
            timing_preset, evidence_starts_at, acceptance_expires_at,
            acceptance_expires_at <= clock_timestamp() AS acceptance_expired,
            clock_timestamp() AS current_time
@@ -13,6 +14,10 @@ export async function acceptOpenStakedChallenge(client, { challengeId, opponentU
   `, [challengeId]);
   const challenge = rows[0];
   if (!challenge) return { outcome: 'not_found' };
+  // A group duel is accepted only from inside the group; to anyone else it does not exist.
+  if (challenge.group_id && !await isGroupMember(client, challenge.group_id, opponentUserId)) {
+    return { outcome: 'not_found' };
+  }
 
   if (challenge.status === 'matched') {
     if (challenge.accepted_by === opponentUserId) {

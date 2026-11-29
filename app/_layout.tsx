@@ -50,6 +50,8 @@ export default function RootLayout() {
               <Stack.Screen name="notificaciones" options={{ headerShown: false }} />
               <Stack.Screen name="tienda" options={{ headerShown: false }} />
               <Stack.Screen name="amigos" options={{ headerShown: false }} />
+              <Stack.Screen name="grupo/[id]" options={{ headerShown: false }} />
+              <Stack.Screen name="unirse/[code]" options={{ headerShown: false }} />
             </Stack>
           </View>
         </RouterThemeProvider>

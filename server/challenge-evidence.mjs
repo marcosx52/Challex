@@ -1,3 +1,4 @@
+import { challengeVisibleTo } from './groups.mjs';
 import { deletePrivateEvidence } from './evidence-media.mjs';
 
 import { DUEL_PHASE, duelPhase, duelWindows } from './duel-phases.mjs';
@@ -49,8 +50,10 @@ export async function recordChallengeEvidenceVote(client, { challengeId, evidenc
     FROM challenges challenge
     JOIN challenge_evidence evidence ON evidence.challenge_id = challenge.id
     WHERE challenge.id = $1 AND evidence.id = $2
+      -- A group challenge is judged only by its group.
+      AND ${challengeVisibleTo('$3', 'challenge')}
     FOR UPDATE OF challenge
-  `, [challengeId, evidenceId]);
+  `, [challengeId, evidenceId, voterUserId]);
   const record = rows[0];
   if (!record || (record.participation_mode === 'duel' && record.status !== 'matched')
       || (record.participation_mode === 'weekly' && record.status !== 'open')) return { outcome: 'not_found' };
@@ -115,7 +118,8 @@ export async function findReadableChallengeEvidence(database, { challengeId, evi
       AND evidence.storage_key IS NOT NULL
       AND challenge.ends_at <= clock_timestamp()
       AND challenge.ends_at + interval '24 hours' > clock_timestamp()
-  `, [challengeId, evidenceId]);
+      AND ${challengeVisibleTo('$3', 'challenge')}
+  `, [challengeId, evidenceId, viewerUserId]);
   const record = rows[0];
   if (!record) return null;
   // Any signed-in nonparticipant may vote; matched participants can inspect both proofs.
