@@ -121,24 +121,22 @@ export const BADGE_CATALOG = [
     required: 1,
   },
   {
-    // Winning because nobody could separate the two proofs is a different thing
-    // from winning on the evidence, so it gets its own badge rather than
-    // counting toward the ones that mean "you were right".
-    id: 'azucarero',
-    name: 'Azucarero',
-    description: 'Ganá un duelo por sorteo',
-    icon: 'dice',
+    // A tie is a shared trophy: both did the work and nobody could separate them.
+    id: 'trofeo_compartido',
+    name: 'Trofeo compartido',
+    description: 'Empatá un duelo',
+    icon: 'medal',
     rarity: 'common',
-    stat: 'duelsWonByDraw',
+    stat: 'duelsTied',
     required: 1,
   },
   {
-    id: 'dados_de_fuego',
-    name: 'Dados de fuego',
-    description: 'Ganá 5 duelos por sorteo',
-    icon: 'dice',
+    id: 'parejos',
+    name: 'Parejos',
+    description: 'Empatá 5 duelos',
+    icon: 'medal',
     rarity: 'rare',
-    stat: 'duelsWonByDraw',
+    stat: 'duelsTied',
     required: 5,
   },
   {

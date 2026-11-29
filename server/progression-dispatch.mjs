@@ -83,7 +83,7 @@ export function awardInvite(database, { inviteeUserId }, logger = console) {
  * leave the winner awarded and the loser not.
  */
 export async function awardSettlement(database, {
-  challengeId, participantIds, winnerUserId, settledAt,
+  challengeId, participantIds, winnerUserId, tied = false, settledAt,
 }, logger = console) {
   const client = await database.connect();
   try {
@@ -91,7 +91,7 @@ export async function awardSettlement(database, {
     const results = [];
     for (const userId of participantIds) {
       results.push(await awardAndProject(client, settledChallenge({
-        challengeId, userId, winnerUserId, settledAt,
+        challengeId, userId, winnerUserId, tied, settledAt,
       })));
     }
     await client.query('COMMIT');
@@ -205,16 +205,23 @@ async function reconcileOutcomes(database, { logger }) {
   let granted = 0;
 
   const duels = await database.query(`
-    SELECT id, created_by, accepted_by, winner_user_id, settled_at
-      FROM challenges
-     WHERE status IN ('settled', 'refunded')
-       AND accepted_by IS NOT NULL
-       AND NOT EXISTS (SELECT 1 FROM xp_awards a
+    SELECT id, created_by, accepted_by, winner_user_id, settled_at, tied
+      FROM (
+        SELECT c.*,
+               (c.status = 'refunded'
+                AND (SELECT count(*) FROM challenge_evidence e WHERE e.challenge_id = c.id) >= 2) AS tied
+          FROM challenges c
+         WHERE c.status IN ('settled', 'refunded')
+           AND c.accepted_by IS NOT NULL
+      ) challenges
+     WHERE NOT EXISTS (SELECT 1 FROM xp_awards a
                         WHERE a.user_id = challenges.created_by
                           AND a.award_key = challenges.created_by::text || ':duel_'
-                            || (CASE WHEN challenges.winner_user_id IS NULL THEN 'refunded'
-                                     WHEN challenges.winner_user_id = challenges.created_by THEN 'won'
-                                     ELSE 'lost' END) || ':' || challenges.id::text)
+                            || (CASE WHEN challenges.winner_user_id IS NOT NULL
+                                       THEN (CASE WHEN challenges.winner_user_id = challenges.created_by
+                                                  THEN 'won' ELSE 'lost' END)
+                                     WHEN challenges.tied THEN 'tied'
+                                     ELSE 'refunded' END) || ':' || challenges.id::text)
   `);
 
   for (const duel of duels.rows) {
@@ -222,6 +229,7 @@ async function reconcileOutcomes(database, { logger }) {
       challengeId: duel.id,
       participantIds: [duel.created_by, duel.accepted_by].filter(Boolean),
       winnerUserId: duel.winner_user_id,
+      tied: duel.tied,
       settledAt: duel.settled_at,
     }, logger);
     granted += results.filter((entry) => entry.awarded).length;

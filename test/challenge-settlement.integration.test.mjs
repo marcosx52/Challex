@@ -75,7 +75,7 @@ async function vote(user, challengeId, evidenceId, isValid = true) {
 }
 
 async function closeChallenge(challengeId) {
-  // Past the voting window and the community one, so the draw is reachable.
+  // Past the voting window and the community one, so a tie is reachable.
   await pool.query("UPDATE challenges SET starts_at=now()-interval '50 hours', ends_at=now()-interval '49 hours' WHERE id=$1", [challengeId]);
 }
 
@@ -232,7 +232,7 @@ test('settlement pays the only validated proof once and refunds inconclusive out
   assert.equal(bothValidBody.status, 'refunded');
   assert.equal(bothValidBody.basis, 'tie');
   assert.equal(bothValidBody.winnerUserId, null);
-  assert.equal(bothValidBody.draw, null);
+  assert.equal(bothValidBody.tied, true);
   await cleanupChallenge(bothValidDuel.id);
 
   // Only the creator showed up. This used to be "no quorum, refund", which let

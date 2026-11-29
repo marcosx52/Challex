@@ -42,7 +42,7 @@ export async function listOpenTiebreaks(database, { limit = 30, challengeId = nu
 
   const { rows } = await database.query(`
     SELECT c.id, c.title, c.slug, c.category, c.stake_stars, c.ends_at,
-           c.created_by, c.accepted_by, c.draw_used_at,
+           c.created_by, c.accepted_by,
            creator.display_name AS creator_name,
            opponent.display_name AS opponent_name,
            evidence.id AS evidence_id,

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/auth/AuthContext';
 import { challengeTopics } from '@/constants/challengeTopics';
 import { useSp, useTheme, RADIUS, TYPE } from '@/theme';
@@ -82,10 +82,14 @@ export default function CreateChallengeScreen() {
   const theme = useTheme();
   const sp = useSp();
   const { user, restoring, apiFetch } = useAuth();
+  // A rematch arrives with the tied duel's reto, so it can be thrown again in one tap.
+  const rematch = useLocalSearchParams<{ rematchTitle?: string; rematchDescription?: string; rematchCategory?: string }>();
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('fitness');
+  const [title, setTitle] = useState(() => rematch.rematchTitle ?? '');
+  const [description, setDescription] = useState(() => rematch.rematchDescription ?? '');
+  const [category, setCategory] = useState(() => (
+    challengeTopics.some((topic) => topic.id === rematch.rematchCategory) ? rematch.rematchCategory! : 'fitness'
+  ));
   const [selectedInspiration, setSelectedInspiration] = useState<string | null>(null);
   const [stakeStars, setStakeStars] = useState(50);
   const [timingPreset, setTimingPreset] = useState<TimingPreset>('immediate');
@@ -94,6 +98,17 @@ export default function CreateChallengeScreen() {
   const inspirationRailRef = useRef<ScrollView>(null);
   const [previewNow, setPreviewNow] = useState(() => new Date());
   const creatorTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Argentina/Buenos_Aires';
+
+  // The tab stays mounted, so a second rematch has to overwrite the form too.
+  useEffect(() => {
+    if (!rematch.rematchTitle) return;
+    // Syncing from the route params is the external update this effect exists for.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setTitle(rematch.rematchTitle);
+    setDescription(rematch.rematchDescription ?? '');
+    if (challengeTopics.some((topic) => topic.id === rematch.rematchCategory)) setCategory(rematch.rematchCategory!);
+    setSelectedInspiration(null);
+  }, [rematch.rematchTitle, rematch.rematchDescription, rematch.rematchCategory]);
 
   useEffect(() => {
     const timer = setInterval(() => setPreviewNow(new Date()), 30_000);

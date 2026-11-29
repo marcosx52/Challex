@@ -1,6 +1,5 @@
 import { postStarsTransaction } from './stars-ledger.mjs';
 import { CHALLENGE_TIMING_PRESETS } from './challenge-timing.mjs';
-import { createDrawCommitment } from './duel-draw.mjs';
 
 export async function acceptOpenStakedChallenge(client, { challengeId, opponentUserId }) {
   const { rows } = await client.query(`
@@ -41,18 +40,13 @@ export async function acceptOpenStakedChallenge(client, { challengeId, opponentU
     ? new Date(challenge.evidence_starts_at)
     : new Date(clockRows[0].current_time);
   const endsAt = new Date(startsAt.getTime() + CHALLENGE_TIMING_PRESETS[challenge.timing_preset].evidenceDurationMs);
-  // Committed here, in the same transaction that matches the duel: before either
-  // player can know whether a draw will be needed, and long before they know
-  // whether they are about to lose money to it.
-  const draw = createDrawCommitment(challenge.id);
   const matchedAt = await client.query(`
     UPDATE challenges
     SET status = 'matched', accepted_by = $2, matched_at = clock_timestamp(),
-        starts_at = $3, ends_at = $4,
-        draw_seed = $5, draw_commitment = $6
+        starts_at = $3, ends_at = $4
     WHERE id = $1 AND status = 'open'
     RETURNING id, matched_at, starts_at, ends_at
-  `, [challenge.id, opponentUserId, startsAt, endsAt, draw.seed, draw.commitment]);
+  `, [challenge.id, opponentUserId, startsAt, endsAt]);
   if (matchedAt.rowCount !== 1) throw new Error(`Challenge ${challenge.id} lost its open-state lock.`);
 
   await postStarsTransaction(client, {

@@ -16,18 +16,14 @@ export async function readProgressionStats(database, userId) {
         WHERE status = 'settled' AND winner_user_id = $1)::int AS duels_won,
       (SELECT count(*) FROM challenge_evidence_votes
         WHERE voter_user_id = $1)::int AS votes_cast,
-      -- Won because the duel was level and the committed draw picked them. The
-      -- draw marks the row, so this is a fact about the duel rather than a
-      -- badge flag that could drift.
+      -- Both showed up and nobody could separate them: a shared trophy.
+      (SELECT count(*) FROM challenges c
+        WHERE c.status = 'refunded' AND $1 IN (c.created_by, c.accepted_by)
+          AND (SELECT count(*) FROM challenge_evidence e WHERE e.challenge_id = c.id) >= 2
+      )::int AS duels_tied,
+      -- Every win is on the evidence now: there is no draw any more.
       (SELECT count(*) FROM challenges
-        WHERE status = 'settled' AND winner_user_id = $1
-          AND draw_used_at IS NOT NULL)::int AS duels_won_by_draw,
-      -- Won because the votes actually separated them. A draw is deliberately
-      -- not counted here: winning by luck is not the same achievement as
-      -- winning on the evidence.
-      (SELECT count(*) FROM challenges
-        WHERE status = 'settled' AND winner_user_id = $1
-          AND draw_used_at IS NULL)::int AS duels_won_judged,
+        WHERE status = 'settled' AND winner_user_id = $1)::int AS duels_won_judged,
       (SELECT count(*) FROM challenge_evidence_votes v
         WHERE v.is_valid AND NOT EXISTS (
           SELECT 1 FROM challenge_evidence_votes other
@@ -47,7 +43,7 @@ export async function readProgressionStats(database, userId) {
     challengesAccepted: row.challenges_accepted,
     duelsWon: row.duels_won,
     votesCast: row.votes_cast,
-    duelsWonByDraw: row.duels_won_by_draw,
+    duelsTied: row.duels_tied,
     duelsWonJudged: row.duels_won_judged,
     proofsValidated: row.proofs_validated,
   };

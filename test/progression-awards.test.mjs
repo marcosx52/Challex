@@ -207,6 +207,25 @@ test('a repeated settlement dispatch cannot award a second time', async () => {
   assert.equal(await xpOf(opponent.user.id), 35);
 });
 
+test('a tie is a shared trophy: both players get the tie award, once', async () => {
+  const creator = await signUp('Prog Tie Creator');
+  const opponent = await signUp('Prog Tie Opponent');
+  const challenge = await publish(creator);
+  assert.equal((await accept(opponent, challenge.id)).status, 201);
+  assert.equal(await waitForXp(creator.user.id, 25), 25);
+  assert.equal(await waitForXp(opponent.user.id, 25), 25);
+
+  const tie = { challengeId: challenge.id, participantIds: [creator.user.id, opponent.user.id], winnerUserId: null, tied: true, settledAt: new Date() };
+  const first = await awardSettlement(pool, tie, quiet);
+  assert.deepEqual(first.map((entry) => entry.awarded), [true, true]);
+  // 25 for entering plus 60 for the shared trophy, more than a refund (10).
+  assert.equal(await xpOf(creator.user.id), 85);
+  assert.equal(await xpOf(opponent.user.id), 85);
+
+  const again = await awardSettlement(pool, tie, quiet);
+  assert.equal(again.every((entry) => entry.awarded === false), true, 'a tie is awarded once');
+});
+
 test('reconciliation grants awards a dropped dispatch left behind, and is idempotent', async () => {
   const creator = await signUp('Prog Reconciler');
   const challenge = await publish(creator);

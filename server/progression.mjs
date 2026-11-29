@@ -25,6 +25,8 @@ export const XP_REWARDS = Object.freeze({
   duel_won: 75,
   duel_lost: 50,
   duel_refunded: 10,
+  // A tie is a shared trophy: more than a refund, a little less than a win.
+  duel_tied: 60,
   vote_cast: 10,
   proof_validated: 25,
   weekly_completed: 100,
