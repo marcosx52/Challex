@@ -52,6 +52,18 @@ import { listOpenTiebreaks } from './tiebreaks.mjs';
 import { TIEBREAK_WINDOW_MS, VOTING_WINDOW_MS } from './duel-phases.mjs';
 import { REPORT_REASONS, readReportQueue, reportSubject, validateReportInput } from './reports.mjs';
 import {
+  GROUP_ERRORS,
+  challengeVisibleTo,
+  createGroup,
+  isGroupMember,
+  joinGroupByCode,
+  leaveGroup,
+  listMyGroups,
+  previewInvite,
+  readGroup,
+  rotateInviteCode,
+} from './groups.mjs';
+import {
   SHOP_OUTCOMES,
   listCatalogue,
   purchaseItem,
@@ -581,6 +593,162 @@ const DUEL_VISIBLE_AFTER_MS = VOTING_WINDOW_MS + TIEBREAK_WINDOW_MS;
  * it works on a challenge, a proof or a user — because "I do not like this" and
  * "this person is a problem" need different answers.
  */
+/* ------------------------------------------------------------------ */
+/* Private groups                                                      */
+/* ------------------------------------------------------------------ */
+
+const GROUP_OUTCOME = Object.freeze({
+  invalid_name: [400, GROUP_ERRORS.NAME],
+  too_many_groups: [409, GROUP_ERRORS.TOO_MANY_GROUPS],
+  invalid_code: [404, GROUP_ERRORS.INVALID_CODE],
+  full: [409, GROUP_ERRORS.FULL],
+  blocked: [403, GROUP_ERRORS.BLOCKED],
+  not_found: [404, GROUP_ERRORS.NOT_FOUND],
+  not_owner: [403, GROUP_ERRORS.NOT_OWNER],
+});
+
+function sendGroupOutcome(response, outcome) {
+  const [status, error] = GROUP_OUTCOME[outcome] ?? [400, 'No pudimos completar eso.'];
+  response.status(status).json({ error });
+}
+
+async function inTransaction(work) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await work(client);
+    await client.query(result?.commit === false ? 'ROLLBACK' : 'COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+app.get('/api/groups', requireAuth, async (request, response) => {
+  response.setHeader('Cache-Control', 'private, no-store');
+  response.json({ items: await listMyGroups(pool, request.authUser.id) });
+});
+
+app.post('/api/groups', requireAuth, async (request, response) => {
+  const result = await inTransaction(async (client) => {
+    const created = await createGroup(client, { ownerUserId: request.authUser.id, name: request.body?.name });
+    return { ...created, commit: created.outcome === 'created' };
+  });
+  if (result.outcome !== 'created') {
+    sendGroupOutcome(response, result.outcome);
+    return;
+  }
+  response.status(201).json(await readGroup(pool, { groupId: result.group.id, viewerUserId: request.authUser.id }));
+});
+
+// The invite preview: what the link shows before joining. Signed-in only, so a
+// code cannot be checked anonymously, and it never lists the members.
+app.get('/api/invites/:code', requireAuth, async (request, response) => {
+  const preview = await previewInvite(pool, request.params.code);
+  if (!preview) {
+    sendGroupOutcome(response, 'invalid_code');
+    return;
+  }
+  const alreadyMember = await isGroupMember(pool, preview.groupId, request.authUser.id);
+  response.setHeader('Cache-Control', 'private, no-store');
+  response.json({ ...preview, alreadyMember });
+});
+
+app.post('/api/invites/:code/join', requireAuth, async (request, response) => {
+  const result = await inTransaction(async (client) => {
+    const joined = await joinGroupByCode(client, { userId: request.authUser.id, code: request.params.code });
+    return { ...joined, commit: joined.outcome === 'joined' };
+  });
+  if (result.outcome !== 'joined' && result.outcome !== 'already_member') {
+    sendGroupOutcome(response, result.outcome);
+    return;
+  }
+  response.status(result.outcome === 'joined' ? 201 : 200).json({
+    groupId: result.groupId,
+    alreadyMember: result.outcome === 'already_member',
+  });
+});
+
+app.get('/api/groups/:id', requireAuth, async (request, response) => {
+  if (!isUuid(request.params.id)) {
+    sendGroupOutcome(response, 'not_found');
+    return;
+  }
+  const group = await readGroup(pool, { groupId: request.params.id, viewerUserId: request.authUser.id });
+  if (!group) {
+    sendGroupOutcome(response, 'not_found');
+    return;
+  }
+  response.setHeader('Cache-Control', 'private, no-store');
+  response.json(group);
+});
+
+// The group's own challenges, newest first: the ones still open to accept, the
+// duels being played, and the ones already decided.
+app.get('/api/groups/:id/challenges', requireAuth, async (request, response) => {
+  if (!isUuid(request.params.id) || !await isGroupMember(pool, request.params.id, request.authUser.id)) {
+    sendGroupOutcome(response, 'not_found');
+    return;
+  }
+  const { rows } = await pool.query(`
+    SELECT c.id, c.title, c.category, c.status, c.timing_preset, c.starts_at, c.ends_at,
+           c.created_by, creator.display_name AS creator_name,
+           c.accepted_by, opponent.display_name AS opponent_name, c.winner_user_id
+      FROM challenges c
+      LEFT JOIN users creator ON creator.id = c.created_by
+      LEFT JOIN users opponent ON opponent.id = c.accepted_by
+     WHERE c.group_id = $1 AND c.status <> 'cancelled'
+     ORDER BY c.created_at DESC
+     LIMIT 50
+  `, [request.params.id]);
+  response.setHeader('Cache-Control', 'private, no-store');
+  response.json({
+    items: rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      category: row.category,
+      status: row.status,
+      timingPreset: row.timing_preset,
+      startsAt: row.starts_at,
+      endsAt: row.ends_at,
+      creatorId: row.created_by,
+      creatorName: row.creator_name,
+      acceptedBy: row.accepted_by,
+      opponentName: row.opponent_name,
+      winnerUserId: row.winner_user_id,
+    })),
+  });
+});
+
+app.post('/api/groups/:id/leave', requireAuth, async (request, response) => {
+  if (!isUuid(request.params.id)) {
+    sendGroupOutcome(response, 'not_found');
+    return;
+  }
+  const result = await inTransaction((client) => leaveGroup(client, { groupId: request.params.id, userId: request.authUser.id }));
+  if (result.outcome !== 'left') {
+    sendGroupOutcome(response, result.outcome);
+    return;
+  }
+  response.json({ left: true });
+});
+
+app.post('/api/groups/:id/invite/rotate', requireAuth, async (request, response) => {
+  if (!isUuid(request.params.id)) {
+    sendGroupOutcome(response, 'not_found');
+    return;
+  }
+  const result = await inTransaction((client) => rotateInviteCode(client, { groupId: request.params.id, userId: request.authUser.id }));
+  if (result.outcome !== 'rotated') {
+    sendGroupOutcome(response, result.outcome);
+    return;
+  }
+  response.json({ inviteCode: result.inviteCode });
+});
+
 app.post('/api/reports', requireAuth, async (request, response) => {
   const body = request.body ?? {};
   const subject = [
@@ -919,7 +1087,7 @@ app.get('/api/notifications', requireAuth, async (request, response) => {
       LEFT JOIN users creator ON creator.id = c.created_by
       WHERE c.created_by IS NOT NULL
         AND c.created_by <> $1
-        AND c.visibility = 'open'
+        AND ${challengeVisibleTo('$1')}
         AND c.status <> 'cancelled'
         AND c.starts_at <= now()
 
@@ -1121,6 +1289,18 @@ app.post('/api/challenges', requireAuth, async (request, response) => {
     return;
   }
 
+  // A challenge thrown to a group is visible only inside it. Without a group it
+  // is open to the community, as before.
+  const groupId = request.body?.groupId ?? null;
+  if (groupId !== null && (typeof groupId !== 'string' || !isUuid(groupId))) {
+    response.status(400).json({ error: 'El grupo no es válido.' });
+    return;
+  }
+  if (groupId && !await isGroupMember(pool, groupId, request.authUser.id)) {
+    response.status(403).json({ error: 'Solo podés retar a un grupo del que sos parte.' });
+    return;
+  }
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -1128,12 +1308,13 @@ app.post('/api/challenges', requireAuth, async (request, response) => {
       INSERT INTO challenges (
         slug, title, description, category, visibility, reward_stars,
         starts_at, ends_at, created_by, stake_stars, timing_preset,
-        creator_timezone, acceptance_expires_at, evidence_starts_at
+        creator_timezone, acceptance_expires_at, evidence_starts_at, group_id
       )
-      VALUES ($1, $2, $3, $4, 'open', 0, now(), $5, $6, $7, $8, $9, $5, $10)
+      VALUES ($1, $2, $3, $4, CASE WHEN $11::uuid IS NULL THEN 'open' ELSE 'squad' END,
+              0, now(), $5, $6, $7, $8, $9, $5, $10, $11)
       RETURNING id, slug, title, description, category, visibility, reward_stars,
                 starts_at, ends_at, stake_stars, timing_preset, creator_timezone,
-                acceptance_expires_at, evidence_starts_at
+                acceptance_expires_at, evidence_starts_at, group_id
     `, [
       `community-${randomBytes(12).toString('hex')}`,
       title,
@@ -1145,6 +1326,7 @@ app.post('/api/challenges', requireAuth, async (request, response) => {
       timing.value.timingPreset,
       timing.value.creatorTimezone,
       timing.value.evidenceStartsAt,
+      groupId,
     ]);
     const challenge = rows[0];
     await client.query('COMMIT');
@@ -1168,6 +1350,7 @@ app.post('/api/challenges', requireAuth, async (request, response) => {
       evidenceStartsAt: challenge.evidence_starts_at,
       creatorName: request.authUser.display_name,
       creatorId: request.authUser.id,
+      groupId: challenge.group_id ?? null,
       startsAt: challenge.starts_at,
       endsAt: challenge.ends_at,
     });
@@ -1413,8 +1596,8 @@ app.get('/api/challenges/:id/evidence', requireAuth, async (request, response) =
   }
   const { rows: challengeRows } = await pool.query(`
     SELECT participation_mode, status, created_by, accepted_by, starts_at, ends_at
-    FROM challenges WHERE id = $1 AND visibility = 'open'
-  `, [request.params.id]);
+    FROM challenges c WHERE id = $1 AND ${challengeVisibleTo('$2')}
+  `, [request.params.id, request.authUser.id]);
   const challenge = challengeRows[0];
   if (!challenge) {
     response.status(404).json({ error: 'No encontramos ese reto.' });
@@ -1446,7 +1629,7 @@ app.get('/api/challenges/:id/evidence', requireAuth, async (request, response) =
     ) votes ON true
     LEFT JOIN challenge_evidence_votes own_vote
       ON own_vote.evidence_id = evidence.id AND own_vote.voter_user_id = $2
-    WHERE challenge.id = $1 AND challenge.visibility = 'open'
+    WHERE challenge.id = $1 AND ${challengeVisibleTo('$2', 'challenge')}
       AND challenge.ends_at <= clock_timestamp()
       AND challenge.ends_at + interval '24 hours' > clock_timestamp()
       AND ((challenge.participation_mode = 'duel' AND challenge.status = 'matched')
@@ -1582,12 +1765,14 @@ app.get('/api/challenges/:id', optionalAuth, async (request, response) => {
               JOIN stars_ledger_transactions t ON t.id = p.transaction_id
              WHERE t.event_key = 'duel-reward:' || c.id::text
                AND p.direction = 'credit' AND p.wallet_user_id = $2::uuid)::int AS stars_earned,
-           opponent.display_name AS opponent_name
+           opponent.display_name AS opponent_name,
+           c.group_id, g.name AS group_name
     FROM challenges c
     LEFT JOIN users u ON u.id = c.created_by
     LEFT JOIN users opponent ON opponent.id = c.accepted_by
+    LEFT JOIN groups g ON g.id = c.group_id
     WHERE c.id = $1
-      AND c.visibility = 'open'
+      AND ${challengeVisibleTo('$2')}
       AND (
         (c.status = 'open' AND c.starts_at <= now() AND c.ends_at > now())
         OR (c.status = 'open' AND c.participation_mode = 'weekly' AND $2::uuid IS NOT NULL
@@ -1640,6 +1825,8 @@ app.get('/api/challenges/:id', optionalAuth, async (request, response) => {
     // Both showed up and the votes did not separate them: a shared trophy.
     tied: challenge.status === 'refunded' && challenge.evidence_count >= 2,
     starsEarned: challenge.stars_earned,
+    groupId: challenge.group_id ?? null,
+    groupName: challenge.group_name ?? null,
   });
 });
 

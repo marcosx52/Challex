@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/auth/AuthContext';
+import { useMyGroups } from '@/auth/useGroups';
 import { challengeTopics } from '@/constants/challengeTopics';
 import { useSp, useTheme, RADIUS, TYPE } from '@/theme';
 import {
@@ -81,7 +82,11 @@ export default function CreateChallengeScreen() {
   const sp = useSp();
   const { user, restoring, apiFetch } = useAuth();
   // A rematch arrives with the tied duel's reto, so it can be thrown again in one tap.
-  const rematch = useLocalSearchParams<{ rematchTitle?: string; rematchDescription?: string; rematchCategory?: string }>();
+  const rematch = useLocalSearchParams<{ rematchTitle?: string; rematchDescription?: string; rematchCategory?: string; groupId?: string }>();
+  const { groups, refresh: refreshGroups } = useMyGroups();
+  // Where the reto goes. null means open to everyone; a group is the default.
+  const [pickedGroupId, setPickedGroupId] = useState<string | null | undefined>(() => rematch.groupId);
+  const targetGroupId = pickedGroupId === undefined ? (groups[0]?.id ?? null) : pickedGroupId;
 
   const [title, setTitle] = useState(() => rematch.rematchTitle ?? '');
   const [description, setDescription] = useState(() => rematch.rematchDescription ?? '');
@@ -106,6 +111,18 @@ export default function CreateChallengeScreen() {
     if (challengeTopics.some((topic) => topic.id === rematch.rematchCategory)) setCategory(rematch.rematchCategory!);
     setSelectedInspiration(null);
   }, [rematch.rematchTitle, rematch.rematchDescription, rematch.rematchCategory]);
+
+  useFocusEffect(useCallback(() => {
+    void refreshGroups();
+  }, [refreshGroups]));
+
+  // "Retar al grupo" lands here with the group already picked.
+  useEffect(() => {
+    if (!rematch.groupId) return;
+    // Syncing from the route params is the external update this effect exists for.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPickedGroupId(rematch.groupId);
+  }, [rematch.groupId]);
 
   useEffect(() => {
     const timer = setInterval(() => setPreviewNow(new Date()), 30_000);
@@ -148,7 +165,7 @@ export default function CreateChallengeScreen() {
       const response = await apiFetch('/api/challenges', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, description, category, timingPreset, creatorTimezone }),
+        body: JSON.stringify({ title, description, category, timingPreset, creatorTimezone, ...(targetGroupId ? { groupId: targetGroupId } : {}) }),
       });
       const result = (await response.json()) as CreatedChallenge & { error?: string };
       if (!response.ok) throw new Error(result.error || 'No se pudo publicar el reto.');
@@ -231,6 +248,42 @@ export default function CreateChallengeScreen() {
                   </View>
                 </View>
               </Card>
+
+              {/* Who sees it: one of your groups, or everyone */}
+              <View style={{ marginTop: sp(16), gap: sp(8) }}>
+                <Eyebrow>Para quién</Eyebrow>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: sp(8) }}>
+                  {[...groups.map((group) => ({ id: group.id as string | null, label: group.name })), { id: null, label: 'Abierto a todos' }].map((option) => {
+                    const selected = option.id === targetGroupId;
+                    return (
+                      <Pressable
+                        key={option.id ?? 'open'}
+                        onPress={() => setPickedGroupId(option.id)}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        style={{
+                          minHeight: 40,
+                          paddingHorizontal: sp(14),
+                          justifyContent: 'center',
+                          borderRadius: RADIUS.button.sm,
+                          borderWidth: selected ? 1.5 : 1,
+                          borderColor: selected ? theme.primary : theme.border,
+                          backgroundColor: selected ? `${theme.primary}22` : theme.card,
+                        }}
+                      >
+                        <Text weight="700" size={13} color={selected ? theme.primary : theme.text} numberOfLines={1}>
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                {groups.length === 0 ? (
+                  <Text size={12} color={theme.textMuted}>
+                    Todavía no tenés grupo. Armalo en la pestaña Grupos y tus retos quedan entre amigos.
+                  </Text>
+                ) : null}
+              </View>
 
               {/* Idea starters — editable, they only fill the form */}
               <View style={{ marginTop: sp(20) }}>

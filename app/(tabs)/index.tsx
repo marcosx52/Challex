@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { useWallet } from '@/auth/useWallet';
+import { useMyGroups } from '@/auth/useGroups';
 import { useProgression } from '@/auth/useProgression';
 import { useTiebreaks } from '@/auth/useTiebreaks';
 import { challengeTopics } from '@/constants/challengeTopics';
@@ -74,6 +75,7 @@ export default function HomeScreen() {
   // Only the count, so Home can offer the screen without paying for the list.
   const { data: tiebreaks } = useTiebreaks();
   const { wallet, loading: walletLoading } = useWallet();
+  const { groups } = useMyGroups();
 
   const [challenge, setChallenge] = useState<WeeklyChallenge | null>(null);
   const [loading, setLoading] = useState(true);
@@ -307,6 +309,39 @@ export default function HomeScreen() {
               <Button label="Ver desempates" variant="gold" size="sm" icon="chevron" onPress={() => router.push('/desempates')} />
             </Card>
           </Pressable>
+        ) : null}
+
+        {/* Your groups come first: Challex is played with people you know. */}
+        {user ? (
+          <View style={{ marginTop: sp(20) }}>
+            <SectionHeader
+              title="Tus grupos"
+              subtitle={groups.length > 0 ? 'Donde se juegan tus retos' : 'Armá uno y pasá el link'}
+              right={<Text size={12} color={theme.primary} weight="700" onPress={() => router.push('/(tabs)/squads')}>Ver →</Text>}
+            />
+            {groups.length === 0 ? (
+              <Card variant="hot" style={{ gap: sp(8) }}>
+                <Text size={13} color={theme.textMuted} style={{ lineHeight: 19 }}>
+                  Los retos rinden con amigos. Creá tu grupo y mandá el link por WhatsApp.
+                </Text>
+                <Button label="Armar mi grupo" size="sm" icon="users" onPress={() => router.push('/(tabs)/squads')} />
+              </Card>
+            ) : (
+              <View style={{ gap: sp(8) }}>
+                {groups.slice(0, 3).map((group) => (
+                  <Pressable key={group.id} onPress={() => router.push(`/grupo/${group.id}`)} accessibilityRole="button">
+                    <Card style={{ flexDirection: 'row', alignItems: 'center', gap: sp(10) }}>
+                      <Icon name="users" size={18} color={theme.primary} />
+                      <Text weight="800" size={14} style={{ flex: 1 }} numberOfLines={1}>{group.name}</Text>
+                      <Text size={12} color={theme.textMuted}>
+                        {group.activeChallenges > 0 ? `${group.activeChallenges} en juego` : `${group.memberCount} personas`}
+                      </Text>
+                    </Card>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+          </View>
         ) : null}
 
         {/* What there is to play right now. This sits high on purpose: it is the

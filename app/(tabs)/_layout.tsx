@@ -6,7 +6,7 @@ import { useTheme, stops, RADIUS } from '@/theme';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Text } from '@/components/ui/Text';
 
-type TabIconName = Extract<IconName, 'home' | 'arena' | 'sword' | 'ranking' | 'profile' | 'plus'>;
+type TabIconName = Extract<IconName, 'home' | 'arena' | 'sword' | 'ranking' | 'profile' | 'plus' | 'users'>;
 
 /** Minimal shape of the router-provided bottom tab props (expo-router re-exports react-navigation). */
 interface TabBarProps {
@@ -22,7 +22,7 @@ interface TabBarProps {
 
 const TAB_ICON: Record<string, TabIconName> = {
   index: 'home',
-  retos: 'arena',
+  squads: 'users',
   crear: 'plus',
   ranking: 'ranking',
   perfil: 'profile',
@@ -30,13 +30,16 @@ const TAB_ICON: Record<string, TabIconName> = {
 
 const TAB_LABEL: Record<string, string> = {
   index: 'Home',
-  retos: 'Arena',
+  squads: 'Grupos',
   ranking: 'Ranking',
   perfil: 'Yo',
 };
 
-/** Espacios stays reachable by route but holds no slot in the bar. */
-const HIDDEN_TABS = new Set(['squads']);
+/**
+ * The group is the product, so Grupos takes the second slot. The open Arena
+ * stays reachable by route but holds no slot in the bar for now.
+ */
+const HIDDEN_TABS = new Set(['retos']);
 
 /** A custom tab bar still receives hidden screens; without this they take a slot. */
 function visibleRoutes(state: TabBarProps['state']) {
@@ -129,12 +132,12 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
-      <Tabs.Screen name="retos" options={{ title: 'Arena' }} />
+      <Tabs.Screen name="squads" options={{ title: 'Grupos' }} />
       <Tabs.Screen name="crear" options={{ title: 'Crear' }} />
       <Tabs.Screen name="ranking" options={{ title: 'Ranking' }} />
       <Tabs.Screen name="perfil" options={{ title: 'Yo' }} />
       {/* Reachable from Home and Perfil, but no longer a tab in the new IA. */}
-      <Tabs.Screen name="squads" options={{ title: 'Espacios', href: null }} />
+      <Tabs.Screen name="retos" options={{ title: 'Arena', href: null }} />
     </Tabs>
   );
 }
