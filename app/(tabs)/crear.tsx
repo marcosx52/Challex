@@ -426,7 +426,7 @@ export default function CreateChallengeScreen() {
                 <Card variant="soft" style={{ flexDirection: 'row', gap: sp(10) }}>
                   <Icon name="medal" size={18} color={theme.gold} />
                   <Text size={12} color={theme.textMuted} style={{ flex: 1, lineHeight: 17 }}>
-                    No se apuesta nada. Jugar suma Stars a los dos y ganar suma más. Si quieren un premio, arréglenlo entre ustedes.
+                    Se juega por la gloria. Jugar suma Stars a los dos y ganar suma más. Si quieren un premio, arréglenlo entre ustedes.
                   </Text>
                 </Card>
 

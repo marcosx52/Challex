@@ -39,7 +39,7 @@ type Slide = {
 export const ONBOARDING_SLIDES: Slide[] = [
   {
     title: 'Retá a alguien.\nJueguen por la gloria.',
-    subtitle: 'Un duelo son dos personas haciendo el mismo reto. No se apuesta nada.',
+    subtitle: 'Un duelo son dos personas haciendo el mismo reto, y tu grupo hace de jurado.',
     icon: 'sword',
     gradient: ['#FF5A1F', '#FF2E66'],
   },
@@ -62,7 +62,7 @@ export const ONBOARDING_SLIDES: Slide[] = [
     gradient: ['#FFD83D', '#FF6B1F'],
   },
   {
-    title: '¿Listo para\nentrar a la arena?',
+    title: '¿Listo para\narmar tu grupo?',
     subtitle: 'Empezás con 500 Stars de regalo y un primer reto te espera.',
     icon: 'flame',
     gradient: ['#FF5A1F', '#FF2E66'],

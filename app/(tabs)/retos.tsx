@@ -97,7 +97,7 @@ export default function ArenaScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
       <TopBar
-        title="Arena"
+        title="Retos abiertos"
         right={
           <>
             <IconButton name="search" onPress={() => undefined} />
@@ -238,7 +238,7 @@ export default function ArenaScreen() {
                   key={challenge.id}
                   onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: challenge.id } })}
                   accessibilityRole="button"
-                  accessibilityLabel={`Ver reto ${challenge.title}, ${challenge.stakeStars > 0 ? `apuesta ${challenge.stakeStars} Stars` : 'sin apuesta'}`}
+                  accessibilityLabel={`Ver reto ${challenge.title}, ${challenge.rewardStars > 0 ? `da ${challenge.rewardStars} Stars` : 'por la gloria'}`}
                   style={({ pressed }) => [pressed && { opacity: 0.85 }]}
                 >
                   <Card>
@@ -280,19 +280,12 @@ export default function ArenaScreen() {
                         borderTopColor: theme.border,
                       }}
                     >
-                      {/* The stake, not the reward: this is the number somebody is
-                          deciding whether to risk. Reading `rewardStars` here
-                          showed "Sin apuesta" on every duel that had one. */}
-                      {challenge.stakeStars > 0 ? (
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                          <StarsValue value={challenge.stakeStars} size={16} />
-                          <Text size={11} color={theme.textDim}>por lado</Text>
-                        </View>
-                      ) : challenge.rewardStars > 0 ? (
+                      {/* Nothing is ever risked: a weekly reto shows what it grants, a duel is for the glory. */}
+                      {challenge.rewardStars > 0 ? (
                         <StarsValue value={challenge.rewardStars} size={16} />
                       ) : (
                         <Text display uppercase weight="800" size={12} color={theme.textMuted}>
-                          Sin apuesta
+                          Por la gloria
                         </Text>
                       )}
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

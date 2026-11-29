@@ -137,7 +137,7 @@ export default function TabLayout() {
       <Tabs.Screen name="ranking" options={{ title: 'Ranking' }} />
       <Tabs.Screen name="perfil" options={{ title: 'Yo' }} />
       {/* Reachable from Home and Perfil, but no longer a tab in the new IA. */}
-      <Tabs.Screen name="retos" options={{ title: 'Arena', href: null }} />
+      <Tabs.Screen name="retos" options={{ title: 'Retos abiertos', href: null }} />
     </Tabs>
   );
 }
