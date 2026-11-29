@@ -54,7 +54,6 @@ async function createMatchedDuel(creator, opponent) {
       title: `T021-${runId}-${randomUUID().slice(0, 5)}`,
       description: 'Duelo de integración para comprobar el empate.',
       category: 'fitness',
-      stakeStars: 50,
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),
@@ -144,6 +143,9 @@ async function cleanupChallenge(challengeId) {
   `, [challengeId]);
   const challenge = rows[0];
   if (!challenge) return;
+  // Duels hold no Stars any more: the platform grants rewards and nothing is in
+  // escrow, so there is nothing to undo.
+  if (Number(challenge.stake_stars) === 0) return;
   if (challenge.status === 'refunded' || challenge.released) return;
 
   const participants = [challenge.created_by, challenge.accepted_by].filter(Boolean);
@@ -240,7 +242,7 @@ test('a participant verdict decides the duel, with no third party needed', async
   await cleanupChallenge(duel.id);
 });
 
-test('level duel: a shared trophy, both stakes refunded and no draw', async () => {
+test('level duel: a shared trophy, both earn the tie reward and no draw', async () => {
   const [ana, beto] = users;
   const duel = await createMatchedDuel(ana, beto);
   const betoProof = await submit(beto, duel.id);
@@ -266,8 +268,8 @@ test('level duel: a shared trophy, both stakes refunded and no draw', async () =
   assert.equal(body.status, 'refunded');
   assert.equal(body.winnerUserId, null);
   assert.equal(body.tied, true, 'a tie is reported as a shared trophy');
-  assert.equal(await balanceOf(ana.user.id), before.ana + 50);
-  assert.equal(await balanceOf(beto.user.id), before.beto + 50);
+  assert.equal(await balanceOf(ana.user.id), before.ana + 20, "the tie reward");
+  assert.equal(await balanceOf(beto.user.id), before.beto + 20);
 
   // The duel itself says it was a tie, so reopening it shows the shared trophy.
   const detail = await (await fetch(`${baseUrl}/api/challenges/${duel.id}`, { headers: headers(ana) })).json();

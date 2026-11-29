@@ -26,6 +26,8 @@ const historyMeta: Record<string, { label: string; icon: 'medal' | 'sword' | 'st
   stake_release: { label: 'Apuesta devuelta', icon: 'wallet' },
   duel_payout: { label: 'Pozo ganado', icon: 'medal' },
   weekly_reward: { label: 'Premio del reto semanal', icon: 'medal' },
+  duel_reward: { label: 'Stars por jugar un duelo', icon: 'sword' },
+  shop_purchase: { label: 'Compra en la tienda', icon: 'star' },
 };
 
 function formatDelta(value: number) {

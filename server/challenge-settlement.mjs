@@ -4,6 +4,28 @@ import { DUEL_PHASE, communityDecision, duelPhase, duelWindows } from './duel-ph
 /** A duel the votes could not separate. Both stakes go back: nobody wins by luck. */
 export const TIE_BASIS = 'tie';
 
+/** Stars granted by a duel. Earned, never staked: losing costs nothing. */
+export const DUEL_REWARD_STARS = Object.freeze({ win: 30, loss: 10, tie: 20 });
+
+/**
+ * Who earns what from a finished duel. Pure, so the rule is easy to read and test.
+ * Nobody played (no evidence) earns nothing, and neither does a rival who never
+ * uploaded; showing up always earns something.
+ */
+export function duelRewards({ basis, winnerUserId, participantIds }) {
+  if (basis === 'no_evidence') return [];
+  // The rival who never uploaded did not play, so only the winner earns.
+  if (basis === 'opponent_absent') return [{ userId: winnerUserId, stars: DUEL_REWARD_STARS.win }];
+  if (winnerUserId) {
+    return participantIds.map((userId) => ({
+      userId,
+      stars: userId === winnerUserId ? DUEL_REWARD_STARS.win : DUEL_REWARD_STARS.loss,
+    }));
+  }
+  if (basis === TIE_BASIS) return participantIds.map((userId) => ({ userId, stars: DUEL_REWARD_STARS.tie }));
+  return [];
+}
+
 /**
  * How a duel is decided.
  *
@@ -124,11 +146,8 @@ export async function settleChallenge(client, challengeId, { requesterUserId = n
   }
 
   const status = winnerUserId ? 'settled' : 'refunded';
-  const eventKey = winnerUserId
-    ? `challenge-settlement-payout:${challenge.id}`
-    : `challenge-settlement-refund:${challenge.id}`;
   const stake = Number(challenge.stake_stars);
-  if (!Number.isSafeInteger(stake) || stake <= 0) throw new Error(`Challenge ${challenge.id} has an invalid stake.`);
+  if (!Number.isSafeInteger(stake) || stake < 0) throw new Error(`Challenge ${challenge.id} has an invalid stake.`);
 
   const wallets = await client.query(`
     SELECT user_id FROM stars_wallets
@@ -138,37 +157,49 @@ export async function settleChallenge(client, challengeId, { requesterUserId = n
   `, [participantIds]);
   if (wallets.rowCount !== participantIds.length) throw new Error(`Challenge ${challenge.id} is missing a participant wallet.`);
 
-  const postings = participantIds.map((userId) => ({
-    accountKey: `challenge-escrow:${challenge.id}`,
-    walletUserId: userId,
-    direction: 'debit',
-    amount: stake,
-  }));
-  if (winnerUserId) {
-    postings.push({
-      accountKey: `user-available:${winnerUserId}`,
-      walletUserId: winnerUserId,
-      direction: 'credit',
-      amount: stake * 2,
+  // A duel published before Stars stopped being staked still holds both stakes
+  // in escrow. Each player gets their own back, whoever won: there is no pot.
+  if (stake > 0) {
+    await postStarsTransaction(client, {
+      eventKey: `challenge-settlement-refund:${challenge.id}`,
+      eventType: 'stake_release',
+      subjectUserId: challenge.created_by,
+      challengeId: challenge.id,
+      postings: participantIds.flatMap((userId) => [
+        { accountKey: `challenge-escrow:${challenge.id}`, walletUserId: userId, direction: 'debit', amount: stake },
+        { accountKey: `user-available:${userId}`, walletUserId: userId, direction: 'credit', amount: stake },
+      ]),
     });
-  } else {
-    for (const userId of participantIds) {
-      postings.push({
-        accountKey: `user-available:${userId}`,
-        walletUserId: userId,
-        direction: 'credit',
-        amount: stake,
-      });
-    }
   }
 
-  await postStarsTransaction(client, {
-    eventKey,
-    eventType: winnerUserId ? 'duel_payout' : 'stake_release',
-    subjectUserId: winnerUserId ?? challenge.created_by,
-    challengeId: challenge.id,
-    postings,
-  });
+  // Stars are reputation: the platform grants them for playing, more for
+  // winning, and nobody loses any. A duel nobody played grants nothing.
+  const rewards = duelRewards({ basis, winnerUserId, participantIds });
+  if (rewards.length > 0) {
+    await postStarsTransaction(client, {
+      eventKey: `duel-reward:${challenge.id}`,
+      eventType: 'duel_reward',
+      subjectUserId: winnerUserId ?? challenge.created_by,
+      challengeId: challenge.id,
+      postings: [
+        {
+          accountKey: 'platform:issuance',
+          direction: 'debit',
+          amount: rewards.reduce((sum, reward) => sum + reward.stars, 0),
+        },
+        ...rewards.map((reward) => ({
+          accountKey: `user-available:${reward.userId}`,
+          walletUserId: reward.userId,
+          direction: 'credit',
+          amount: reward.stars,
+        })),
+      ],
+    });
+  }
+  // The settlement points at the ledger event it caused, if it caused one.
+  const eventKey = rewards.length > 0
+    ? `duel-reward:${challenge.id}`
+    : stake > 0 ? `challenge-settlement-refund:${challenge.id}` : null;
   const updated = await client.query(`
     UPDATE challenges
     SET status = $2, winner_user_id = $3, settled_at = clock_timestamp(), settlement_event_key = $4
@@ -180,9 +211,11 @@ export async function settleChallenge(client, challengeId, { requesterUserId = n
     outcome: 'settled',
     ...updated.rows[0],
     winnerUserId: updated.rows[0].winner_user_id,
-    // Why the pot moved the way it did, so a support question can be answered
+    // Why the duel ended the way it did, so a support question can be answered
     // without guessing and the client can say something true.
     basis,
+    // The Stars each player earned from this duel.
+    rewards,
     // Present only when the community settled it, so the screen can say how
     // many people decided rather than implying the votes were unanimous.
     community,
@@ -206,13 +239,21 @@ export async function settleDueChallenges(database, { limit = 50, challengeIds }
     const { rows } = await client.query(`
       SELECT id FROM challenges
       WHERE status = 'matched' AND ends_at + interval '24 hours' <= clock_timestamp()
-        AND EXISTS (
-          SELECT 1 FROM stars_ledger_transactions reservation
-          WHERE reservation.event_key = 'challenge-opponent-reservation:' || challenges.id::text
-        )
-        AND NOT EXISTS (
-          SELECT 1 FROM stars_ledger_transactions release
-          WHERE release.challenge_id = challenges.id AND release.event_type = 'stake_release'
+        AND timing_preset IS NOT NULL
+        -- A duel with no stake is always due. One published before Stars stopped
+        -- being staked is due only while both stakes are still in escrow.
+        AND (
+          stake_stars = 0
+          OR (
+            EXISTS (
+              SELECT 1 FROM stars_ledger_transactions reservation
+              WHERE reservation.event_key = 'challenge-opponent-reservation:' || challenges.id::text
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM stars_ledger_transactions release
+              WHERE release.challenge_id = challenges.id AND release.event_type = 'stake_release'
+            )
+          )
         )
         ${scope}
       ORDER BY ends_at, id

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { app, pool } from '../server/index.mjs';
-import { postStarsTransaction } from '../server/stars-ledger.mjs';
 
 const runId = randomUUID().slice(0, 8);
 const fixtures = ['creator', 'opponent-a', 'opponent-b'].map((role) => ({
@@ -28,15 +27,14 @@ async function auth(fixture) {
   return response.json();
 }
 
-async function publish(owner, stakeStars = 50) {
+async function publish(owner) {
   const response = await fetch(`${baseUrl}/api/challenges`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${owner.token}` },
     body: JSON.stringify({
       title: `T009-${runId}-${randomUUID().slice(0, 6)}`,
-      description: 'Reto de integración para aceptar una apuesta.',
+      description: 'Reto de integración para aceptar un duelo.',
       category: 'fitness',
-      stakeStars,
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),
@@ -67,46 +65,21 @@ async function wallet(user) {
   return rows[0];
 }
 
-async function cleanupChallenge(challengeId) {
-  const { rows } = await pool.query(`
-    SELECT challenge.id, challenge.created_by, challenge.accepted_by, challenge.stake_stars,
-           challenge.status,
-           EXISTS (
-             SELECT 1 FROM stars_ledger_transactions release
-             WHERE release.challenge_id = challenge.id AND release.event_type = 'stake_release'
-           ) AS released
-    FROM challenges challenge WHERE challenge.id = $1
-  `, [challengeId]);
-  const challenge = rows[0];
-  if (!challenge || challenge.released) return;
+async function ledgerEventsFor(challengeId) {
+  const { rows } = await pool.query(
+    'SELECT count(*)::int AS count FROM stars_ledger_transactions WHERE challenge_id = $1',
+    [challengeId],
+  );
+  return rows[0].count;
+}
 
-  const participants = [challenge.created_by, challenge.accepted_by].filter(Boolean);
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const postings = participants.flatMap((userId) => ([
-      { accountKey: `challenge-escrow:${challengeId}`, walletUserId: userId, direction: 'debit', amount: challenge.stake_stars },
-      { accountKey: `user-available:${userId}`, walletUserId: userId, direction: 'credit', amount: challenge.stake_stars },
-    ]));
-    await postStarsTransaction(client, {
-      eventKey: `test-cleanup:t009:${challengeId}`,
-      eventType: 'stake_release',
-      subjectUserId: challenge.created_by,
-      challengeId,
-      postings,
-    });
-    if (challenge.status === 'open') {
-      await client.query("UPDATE challenges SET status = 'cancelled' WHERE id = $1", [challengeId]);
-    } else if (challenge.status === 'matched') {
-      await client.query("UPDATE challenges SET starts_at=now()+interval '1 hour', ends_at=now()+interval '2 hours' WHERE id=$1", [challengeId]);
-    }
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
+async function cleanupChallenge(challengeId) {
+  // No Stars are held by a duel any more, so cleaning up is only about state.
+  await pool.query("UPDATE challenges SET status = 'cancelled' WHERE id = $1 AND status = 'open'", [challengeId]);
+  await pool.query(
+    "UPDATE challenges SET starts_at=now()+interval '1 hour', ends_at=now()+interval '2 hours' WHERE id=$1 AND status='matched'",
+    [challengeId],
+  );
 }
 
 before(async () => {
@@ -125,80 +98,54 @@ after(async () => {
   await pool.end();
 });
 
-test('acceptance is atomic, single-winner, retry-safe, and race-safe with cancellation and wallet spends', async () => {
+test('acceptance is atomic, single-winner, retry-safe, race-safe with cancellation, and moves no Stars', async () => {
   const [creator, first, second] = users;
+  const before = { creator: await wallet(creator), first: await wallet(first), second: await wallet(second) };
 
   const selfChallenge = await publish(creator);
   assert.equal((await fetch(`${baseUrl}/api/challenges/${selfChallenge.id}/accept`, { method: 'POST' })).status, 401);
   const selfAccept = await accept(creator, selfChallenge.id);
   assert.equal(selfAccept.status, 409);
   assert.match((await selfAccept.json()).error, /propio reto/);
-  assert.deepEqual(await wallet(creator), { available: '450', reserved: '50' });
-  assert.deepEqual(await wallet(first), { available: '500', reserved: '0' });
-  const { rows: selfEvents } = await pool.query(`
-    SELECT count(*)::int AS count FROM stars_ledger_transactions
-    WHERE event_key = $1
-  `, [`challenge-opponent-reservation:${selfChallenge.id}`]);
-  assert.equal(selfEvents[0].count, 0);
   assert.equal((await cancel(creator, selfChallenge.id)).status, 200);
 
-  const contested = await publish(creator, 100);
+  const contested = await publish(creator);
   const competing = await Promise.all([accept(first, contested.id), accept(second, contested.id)]);
   assert.deepEqual(competing.map((response) => response.status).sort(), [201, 409]);
   const { rows: matchRows } = await pool.query(`
-    SELECT status, accepted_by, matched_at FROM challenges WHERE id = $1
+    SELECT status, accepted_by, matched_at, stake_stars, timing_preset, starts_at, ends_at
+    FROM challenges WHERE id = $1
   `, [contested.id]);
   assert.equal(matchRows[0].status, 'matched');
   assert.ok(matchRows[0].matched_at);
-  const { rows: scheduledRows } = await pool.query(`
-    SELECT timing_preset, starts_at, ends_at, evidence_starts_at
-    FROM challenges WHERE id = $1
-  `, [contested.id]);
+  assert.equal(matchRows[0].stake_stars, 0, 'a duel carries no stake');
   // A matched duel runs for a day, so both players have a real day to do it.
-  assert.equal(new Date(scheduledRows[0].ends_at).getTime() - new Date(scheduledRows[0].starts_at).getTime(), 24 * 60 * 60 * 1000);
-  assert.equal(scheduledRows[0].timing_preset, 'immediate');
+  assert.equal(new Date(matchRows[0].ends_at).getTime() - new Date(matchRows[0].starts_at).getTime(), 24 * 60 * 60 * 1000);
+  assert.equal(matchRows[0].timing_preset, 'immediate');
   const winner = matchRows[0].accepted_by === first.user.id ? first : second;
-  const loser = winner === first ? second : first;
   const retry = await accept(winner, contested.id);
   assert.equal(retry.status, 200);
   assert.equal((await retry.json()).alreadyAccepted, true);
-  assert.deepEqual(await wallet(winner), { available: '400', reserved: '100' });
-  assert.deepEqual(await wallet(loser), { available: '500', reserved: '0' });
-  const { rows: opponentEvents } = await pool.query(`
-    SELECT count(*)::int AS count FROM stars_ledger_transactions
-    WHERE event_key = $1
-  `, [`challenge-opponent-reservation:${contested.id}`]);
-  assert.equal(opponentEvents[0].count, 1);
+
+  // Accepting is free: nothing is reserved and no ledger event is written.
+  assert.equal(await ledgerEventsFor(contested.id), 0);
+  assert.deepEqual(await wallet(creator), before.creator);
+  assert.deepEqual(await wallet(first), before.first);
+  assert.deepEqual(await wallet(second), before.second);
   await cleanupChallenge(contested.id);
 
-  const parallelOne = await publish(creator, 500);
-  const parallelTwo = await publish(second, 500);
+  // One player can be in several duels at once: there is no balance to run out of.
+  const parallelOne = await publish(creator);
+  const parallelTwo = await publish(second);
   const [spendOne, spendTwo] = await Promise.all([
     accept(first, parallelOne.id),
     accept(first, parallelTwo.id),
   ]);
-  assert.deepEqual([spendOne.status, spendTwo.status].sort(), [201, 409]);
-  assert.deepEqual(await wallet(first), { available: '0', reserved: '500' });
-
+  assert.deepEqual([spendOne.status, spendTwo.status], [201, 201]);
   await cleanupChallenge(parallelOne.id);
   await cleanupChallenge(parallelTwo.id);
 
-  const fullBalance = await publish(creator, 500);
-  assert.equal((await accept(first, fullBalance.id)).status, 201);
-  assert.deepEqual(await wallet(first), { available: '0', reserved: '500' });
-  const insufficient = await publish(second, 500);
-  const insufficientResponse = await accept(first, insufficient.id);
-  assert.equal(insufficientResponse.status, 409);
-  assert.match((await insufficientResponse.json()).error, /suficientes Stars/);
-  assert.deepEqual(await wallet(first), { available: '0', reserved: '500' });
-  const { rows: stillOpen } = await pool.query(`
-    SELECT status, accepted_by FROM challenges WHERE id = $1
-  `, [insufficient.id]);
-  assert.deepEqual(stillOpen[0], { status: 'open', accepted_by: null });
-  await cleanupChallenge(fullBalance.id);
-  await cleanupChallenge(insufficient.id);
-
-  const race = await publish(creator, 50);
+  const race = await publish(creator);
   const [cancelResponse, acceptResponse] = await Promise.all([
     cancel(creator, race.id),
     accept(second, race.id),

@@ -59,7 +59,7 @@ async function signUp(displayName) {
   return { ...session, user: session.user, headers: { Authorization: `Bearer ${session.token}` } };
 }
 
-async function publish(user, stakeStars = 50) {
+async function publish(user) {
   const response = await fetch(`${baseUrl}/api/challenges`, {
     method: 'POST',
     headers: { ...user.headers, 'Content-Type': 'application/json' },
@@ -67,7 +67,6 @@ async function publish(user, stakeStars = 50) {
       title: `Prog ${runId} ${randomUUID().slice(0, 6)}`,
       description: 'Reto para verificar el awarding de progresión.',
       category: 'fitness',
-      stakeStars,
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),
@@ -159,7 +158,7 @@ test('accepting awards the opponent, and never the creator', async () => {
 test('an inconclusive duel pays both participants and the money still settles', async () => {
   const creator = await signUp('Prog Settling Creator');
   const opponent = await signUp('Prog Settling Opponent');
-  const challenge = await publish(creator, 100);
+  const challenge = await publish(creator);
   assert.equal((await accept(opponent, challenge.id)).status, 201);
 
   // No proof is submitted, so the duel is inconclusive and both get the
@@ -177,10 +176,10 @@ test('an inconclusive duel pays both participants and the money still settles', 
   assert.equal(await waitForXp(creator.user.id, 35), 35, 'an inconclusive duel still pays for showing up');
   assert.equal(await waitForXp(opponent.user.id, 35), 35);
 
-  // And the Stars refund really happened.
+  // And no Stars were ever at stake: the signup grant is untouched.
   const wallet = await walletOf(creator.user.id);
-  assert.equal(wallet.reserved, '0', 'the stake is no longer reserved');
-  assert.equal(wallet.available, '500', 'the stake came back');
+  assert.equal(wallet.reserved, '0', 'nothing is reserved');
+  assert.equal(wallet.available, '500', 'nothing was taken');
 });
 
 test('a repeated settlement dispatch cannot award a second time', async () => {
@@ -259,7 +258,7 @@ test('no XP award along the real lifecycle moves a single Star', async () => {
     [creator.user.id],
   );
 
-  const challenge = await publish(creator, 50);
+  const challenge = await publish(creator);
   assert.equal((await accept(opponent, challenge.id)).status, 201);
   await pool.query(
     "UPDATE challenges SET starts_at = now() - interval '3 days', ends_at = now() - interval '2 days' WHERE id = $1",
@@ -276,11 +275,11 @@ test('no XP award along the real lifecycle moves a single Star', async () => {
     [creator.user.id],
   );
 
-  // The reservation and the refund are real Stars movements, made by the Stars
-  // code. What must not happen is a *progression* transaction appearing.
-  assert.equal(ledgerAfter.rows[0].n, ledgerBefore.rows[0].n + 2, 'exactly the reservation and the refund');
+  // Nobody uploaded, so the duel grants no Stars, and XP must never write a
+  // Stars transaction of its own.
+  assert.equal(ledgerAfter.rows[0].n, ledgerBefore.rows[0].n, 'no Stars transaction at all');
   assert.equal(walletAfter.reserved, '0');
-  assert.equal(walletAfter.available, walletBefore.available, 'the balance is back where it started');
+  assert.equal(walletAfter.available, walletBefore.available, 'the balance did not move');
 });
 
 test('concurrent dispatches of one fact grant exactly once', async () => {
@@ -301,21 +300,18 @@ test('concurrent dispatches of one fact grant exactly once', async () => {
   assert.equal(await xpOf(creator.user.id), 25);
 });
 
-test('a Stars settlement still succeeds when the XP dispatch cannot run', async () => {
+test('a settlement still succeeds when the XP dispatch cannot run', async () => {
   const creator = await signUp('Prog Money First');
   const opponent = await signUp('Prog Money Second');
-  const challenge = await publish(creator, 100);
+  const challenge = await publish(creator);
   assert.equal((await accept(opponent, challenge.id)).status, 201);
   await pool.query(
     "UPDATE challenges SET starts_at = now() - interval '3 days', ends_at = now() - interval '2 days' WHERE id = $1",
     [challenge.id],
   );
 
-  const balanceBefore = (await walletOf(opponent.user.id)).available;
-  const balanceAfterExpected = '500';
-
   const response = await settle(creator, challenge.id);
-  assert.equal(response.status, 200, 'the money moved even though progression was about to fail');
+  assert.equal(response.status, 200, 'the duel closed even though progression was about to fail');
 
   // A dispatch against a user that does not exist is the bug scenario: it must
   // report failure without touching anything.
@@ -327,8 +323,7 @@ test('a Stars settlement still succeeds when the XP dispatch cannot run', async 
   }, quiet);
   assert.equal(failed.length, 0);
 
-  // The stake was reserved, so the refund returns it: that movement is the
-  // settlement working, not something a failed score could have undone.
-  assert.equal((await walletOf(opponent.user.id)).available, '500', 'the stake came back');
-  assert.notEqual(balanceAfterExpected, balanceBefore, 'the settlement really moved money');
+  // The settlement stands: a failed score cannot undo it.
+  const { rows } = await pool.query('SELECT status FROM challenges WHERE id = $1', [challenge.id]);
+  assert.equal(rows[0].status, 'refunded');
 });

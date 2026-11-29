@@ -51,6 +51,8 @@ type Challenge = {
   status: 'open' | 'matched' | 'settled' | 'refunded' | 'cancelled' | 'expired';
   // Both showed up and the votes did not separate them: a shared trophy.
   tied?: boolean;
+  // Stars this duel granted the viewer. Earned, never staked.
+  starsEarned?: number;
   acceptedBy?: string | null;
   opponentName?: string | null;
   winnerUserId?: string | null;
@@ -91,20 +93,24 @@ function duelStatusLabel(challenge: Challenge, viewerId: string | null | undefin
 }
 
 /**
- * What the money is called once the duel is over.
- *
- * A settled duel has no stake "reserved" any more: either the pot was paid out
- * or it went back to both players. Saying "reservada" on a duel that already
- * paid out is a claim the ledger contradicts.
+ * What the Stars panel says. Stars are earned now, never staked: a duel shows
+ * what playing earns, and once it is over, what the viewer actually got.
+ * Duels published before that change still show their stake.
  */
-function stakeEyebrow(challenge: Challenge): string {
-  if (challenge.status === 'settled') {
-    return challenge.winnerUserId ? 'PAGO · BOTE DE' : 'SIN REPTO · APUESTAS DEVUELTAS';
-  }
-  if (challenge.status === 'refunded') return 'APUESTAS DEVUELTAS';
-  if (challenge.stakeStars > 0) return 'APUESTA RESERVADA POR EL CREADOR';
+function starsEyebrow(challenge: Challenge): string {
+  const over = challenge.status === 'settled' || challenge.status === 'refunded';
+  if (over) return 'STARS QUE SUMASTE';
+  if (challenge.stakeStars > 0) return 'APUESTA (RETO ANTERIOR AL CAMBIO)';
+  if (challenge.timingPreset) return 'GANAR SUMA';
   if (challenge.rewardStars > 0) return 'RECOMPENSA AL COMPLETARLO';
-  return 'STARS EN JUEGO';
+  return 'STARS';
+}
+
+function starsAmount(challenge: Challenge): number {
+  if (challenge.status === 'settled' || challenge.status === 'refunded') return challenge.starsEarned ?? 0;
+  if (challenge.stakeStars > 0) return challenge.stakeStars;
+  if (challenge.timingPreset) return 30;
+  return challenge.rewardStars;
 }
 
 function duelStatusColor(
@@ -357,6 +363,7 @@ export default function ChallengeDetailScreen() {
         winnerUserId?: string | null;
         settledAt?: string;
         tied?: boolean;
+        rewards?: { userId: string; stars: number }[];
       };
       if (!response.ok) throw new Error(result.error || 'El resultado todavía no está listo.');
       setChallenge((current) => current ? {
@@ -365,6 +372,7 @@ export default function ChallengeDetailScreen() {
         winnerUserId: result.winnerUserId || null,
         settledAt: result.settledAt || null,
         tied: Boolean(result.tied),
+        starsEarned: result.rewards?.find((reward) => reward.userId === user?.id)?.stars ?? 0,
       } : current);
       await refreshWallet();
     } catch (cause) {
@@ -530,18 +538,18 @@ export default function ChallengeDetailScreen() {
                 gap: sp(6),
               }}
             >
-              <Eyebrow color={theme.gold}>{stakeEyebrow(challenge)}</Eyebrow>
-              {challenge.stakeStars > 0
+              <Eyebrow color={theme.gold}>{starsEyebrow(challenge)}</Eyebrow>
+              {starsAmount(challenge) > 0
                 ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <StarCoin size={30} glow />
-                  <StarsValue value={challenge.stakeStars * (challenge.status === 'settled' ? 2 : 1)} size={32} color={theme.gold} />
+                  <StarsValue value={starsAmount(challenge)} size={32} color={theme.gold} />
                 </View>
-                : challenge.rewardStars > 0
-                  ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <StarCoin size={30} glow />
-                    <StarsValue value={challenge.rewardStars} size={32} color={theme.gold} />
-                  </View>
-                  : <Text display uppercase weight="700" size={14} color={theme.textMuted}>Sin apuesta por ahora</Text>}
+                : <Text display uppercase weight="700" size={14} color={theme.textMuted}>
+                  {challenge.status === 'settled' || challenge.status === 'refunded' ? 'Esta vez no sumaste' : 'Se juega por la gloria'}
+                </Text>}
+              {challenge.timingPreset && challenge.status !== 'settled' && challenge.status !== 'refunded' && challenge.stakeStars === 0 && (
+                <Text size={11} color={theme.textMuted}>Jugar suma ⭐ 10 · Empatar ⭐ 20 · No se pierde nada</Text>
+              )}
             </View>
 
             {/* Categoría + cuenta regresiva */}
@@ -638,13 +646,12 @@ export default function ChallengeDetailScreen() {
               </Text>
               {/* The consequence of not sending one, on the card that stays up for the
                   whole window. Absence settles the duel on its own: one side stays
-                  silent and the pot goes to the side that turned up, so silence is
-                  not a way to walk away from a stake you no longer want. */}
-              {challenge.status !== 'settled' && challenge.status !== 'refunded' && challenge.stakeStars > 0 && (
+                  silent and the duel goes to the side that turned up. */}
+              {challenge.status !== 'settled' && challenge.status !== 'refunded' && Boolean(challenge.timingPreset) && (
                 <Text size={13} color={theme.danger} style={{ lineHeight: 19 }}>
                   {challenge.participationMode === 'weekly'
                     ? 'Si no llegás a subir nada, no sumás al resultado del reto.'
-                    : 'Si no llegás a subirla y tu rival sí, el duelo es de él. Si no sube ninguno, se devuelven las Stars.'}
+                    : 'Si no llegás a subirla y tu rival sí, el duelo es de él.'}
                 </Text>
               )}
             </Card>
@@ -669,10 +676,7 @@ export default function ChallengeDetailScreen() {
                     {formatDate(challenge.endsAt)}
                   </Text>
                 </View>
-                {/* When the money comes back. A player whose Stars are in escrow
-                    needs a date, not a feeling: without this the only thing on
-                    screen is that they are reserved, and three days of that reads
-                    as a broken app. */}
+                {/* When the result lands. A player needs a date, not a feeling. */}
                 <View style={{ height: 1, backgroundColor: theme.border }} />
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: sp(12) }}>
                   <Eyebrow>Resultado</Eyebrow>
@@ -683,27 +687,30 @@ export default function ChallengeDetailScreen() {
               </View>
             </Card>
 
-            {challenge.status === 'open' && challenge.stakeStars > 0 && user?.id !== challenge.creatorId && (
+            {challenge.status === 'open' && Boolean(challenge.timingPreset) && user?.id !== challenge.creatorId && (
               <View style={{ gap: sp(10) }}>
                 <Card variant="soft">
-                  <Text size={13} color={theme.textMuted} style={{ lineHeight: 19 }}>
-                    Al aceptar se reservan ⭐ {challenge.stakeStars} de tu saldo disponible.
-                  </Text>
-                  {/* What happens if you never upload, said before the stake rather
-                      than after. Reserving Stars reads like setting them aside, and
-                      somebody could reasonably accept on that understanding and then
-                      never come back to post — which is exactly how they lose them.
-                      This is `proofOutcome` in server/challenge-settlement.mjs: nobody
-                      uploads and everything is refunded, but one side staying silent
-                      hands the pot to the side that showed up. */}
+                  {challenge.stakeStars > 0 ? (
+                    <Text size={13} color={theme.textMuted} style={{ lineHeight: 19 }}>
+                      Este reto es de antes del cambio: al aceptar se reservan ⭐ {challenge.stakeStars} y se te devuelven al terminar, ganes o pierdas.
+                    </Text>
+                  ) : (
+                    <Text size={13} color={theme.textMuted} style={{ lineHeight: 19 }}>
+                      No se apuesta nada. Jugar suma Stars y ganar suma más.
+                    </Text>
+                  )}
+                  {/* What happens if you never upload, said before accepting rather
+                      than after. This is `proofOutcome` in
+                      server/challenge-settlement.mjs: one side staying silent hands
+                      the duel to the side that showed up. */}
                   <Text size={13} color={theme.danger} style={{ lineHeight: 19, marginTop: sp(8) }}>
-                    Si no subís una prueba antes de que termine, perdés esos ⭐. Si no sube ninguno de los dos, se devuelve todo.
+                    Si no subís una prueba antes de que termine y tu rival sí, el duelo es de él.
                   </Text>
                 </Card>
                 {actionError && <Text size={12} color={theme.danger}>{actionError}</Text>}
                 {user ? (
                   <Button
-                    label={`Aceptar y reservar ⭐ ${challenge.stakeStars}`}
+                    label="Aceptar el reto"
                     icon="sword"
                     full
                     onPress={() => void acceptChallenge()}
@@ -731,7 +738,7 @@ export default function ChallengeDetailScreen() {
               <Card variant="soft" style={{ gap: sp(6) }}>
                 <Text display uppercase weight="800" size={12} color={theme.success}>Reto aceptado</Text>
                 <Text size={13} color={theme.textMuted} style={{ lineHeight: 19 }}>
-                  Tu apuesta quedó reservada. El duelo empieza {formatDate(challenge.startsAt, challenge.creatorTimezone)}.
+                  El duelo empieza {formatDate(challenge.startsAt, challenge.creatorTimezone)}.
                 </Text>
               </Card>
             )}
@@ -859,13 +866,13 @@ export default function ChallengeDetailScreen() {
                 <Text display uppercase weight="800" size={12} color={theme.gold}>
                   {challenge.status === 'settled'
                     ? challenge.winnerUserId === user?.id ? '¡Ganaste el duelo!' : 'Duelo finalizado'
-                    : challenge.tied ? 'Empate · Trofeo compartido' : 'Apuesta devuelta'}
+                    : challenge.tied ? 'Empate · Trofeo compartido' : 'Nadie jugó'}
                 </Text>
                 <Text size={13} color={theme.textMuted} style={{ lineHeight: 19 }}>
                   {challenge.status === 'refunded'
                     ? challenge.tied
-                      ? 'Los dos subieron su prueba y los votos no los separaron. El trofeo es de los dos y se devolvieron las apuestas. ¿Revancha?'
-                      : 'Nadie subió una prueba. Se devolvieron las apuestas.'
+                      ? 'Los dos subieron su prueba y los votos no los separaron. El trofeo es de los dos. ¿Revancha?'
+                      : 'Nadie subió una prueba, así que no hay resultado.'
                     : `Resultado guardado ${challenge.settledAt ? formatDate(challenge.settledAt, challenge.creatorTimezone) : ''}`}
                 </Text>
                 {challenge.tied && user && [challenge.creatorId, challenge.acceptedBy].includes(user.id) && (
@@ -884,7 +891,7 @@ export default function ChallengeDetailScreen() {
                   />
                 )}
                 <Button
-                  label="Ver mi wallet"
+                  label="Ver mis Stars"
                   variant="gold"
                   icon="wallet"
                   full

@@ -55,7 +55,6 @@ async function createMatchedDuel(creator, opponent) {
       title: `T022-${runId}-${randomUUID().slice(0, 5)}`,
       description: 'Duelo de integración para comprobar el desempate comunitario.',
       category: 'fitness',
-      stakeStars: 50,
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),
@@ -129,6 +128,9 @@ async function cleanupChallenge(challengeId) {
   `, [challengeId]);
   const challenge = rows[0];
   if (!challenge) return;
+  // Duels hold no Stars any more: the platform grants rewards and nothing is in
+  // escrow, so there is nothing to undo.
+  if (Number(challenge.stake_stars) === 0) return;
   if (challenge.status === 'refunded' || challenge.released) return;
 
   const participants = [challenge.created_by, challenge.accepted_by].filter(Boolean);
@@ -222,7 +224,7 @@ test('the tiebreak feed hides the names until somebody votes', async () => {
   assert.ok(entry, 'the duel is in the feed while its window is open');
   assert.equal(entry.namesRevealed, false, 'a duel nobody has voted on stays anonymous');
   for (const side of entry.sides) assert.equal(side.displayName, null, 'no name is published yet');
-  assert.equal(entry.pot, 100);
+  assert.equal('pot' in entry, false, 'there is no pot any more');
   assert.equal(entry.majorityPercent, 60);
   assert.equal(entry.minVotes, 3);
 

@@ -1,4 +1,3 @@
-export const CHALLENGE_STAKES = [50, 100, 250, 500];
 
 /**
  * How long a duel stays open for evidence.
@@ -48,10 +47,8 @@ export function nextLocalFullHour(now, timeZone) {
   throw new RangeError(`No local clock hour found soon for ${timeZone}.`);
 }
 
-export function resolveChallengeTiming({ stakeStars, timingPreset, creatorTimezone }, now = new Date()) {
-  if (!CHALLENGE_STAKES.includes(stakeStars)) {
-    return { error: 'Elegí una apuesta de 50, 100, 250 o 500 Stars.' };
-  }
+/** Stars are reputation now: a duel never takes a stake. */
+export function resolveChallengeTiming({ timingPreset, creatorTimezone }, now = new Date()) {
   const preset = CHALLENGE_TIMING_PRESETS[timingPreset];
   if (!preset) return { error: 'Elegí una modalidad de tiempo disponible.' };
   if (typeof creatorTimezone !== 'string' || creatorTimezone.length > 100) {
@@ -67,7 +64,7 @@ export function resolveChallengeTiming({ stakeStars, timingPreset, creatorTimezo
   const acceptanceExpiresAt = evidenceStartsAt ?? new Date(now.getTime() + 24 * 60 * 60 * 1000);
   return {
     value: {
-      stakeStars,
+      stakeStars: 0,
       timingPreset,
       creatorTimezone,
       acceptanceExpiresAt,

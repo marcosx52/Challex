@@ -1113,7 +1113,6 @@ app.post('/api/challenges', requireAuth, async (request, response) => {
   }
 
   const timing = resolveChallengeTiming({
-    stakeStars: request.body?.stakeStars,
     timingPreset: request.body?.timingPreset,
     creatorTimezone: request.body?.creatorTimezone,
   });
@@ -1125,16 +1124,6 @@ app.post('/api/challenges', requireAuth, async (request, response) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const wallet = await client.query(
-      'SELECT available_stars FROM stars_wallets WHERE user_id = $1 FOR UPDATE',
-      [request.authUser.id],
-    );
-    if (!wallet.rows[0] || BigInt(wallet.rows[0].available_stars) < BigInt(timing.value.stakeStars)) {
-      await client.query('ROLLBACK');
-      response.status(409).json({ error: 'No tenés suficientes Stars disponibles para esa apuesta.' });
-      return;
-    }
-
     const { rows } = await client.query(`
       INSERT INTO challenges (
         slug, title, description, category, visibility, reward_stars,
@@ -1158,34 +1147,9 @@ app.post('/api/challenges', requireAuth, async (request, response) => {
       timing.value.evidenceStartsAt,
     ]);
     const challenge = rows[0];
-    const escrowAccountKey = `challenge-escrow:${challenge.id}`;
-    await client.query(`
-      INSERT INTO stars_ledger_accounts (account_key, account_type, challenge_id)
-      VALUES ($1, 'challenge_escrow', $2)
-    `, [escrowAccountKey, challenge.id]);
-    await postStarsTransaction(client, {
-      eventKey: `challenge-reservation:${challenge.id}`,
-      eventType: 'stake_reservation',
-      subjectUserId: request.authUser.id,
-      challengeId: challenge.id,
-      postings: [
-        {
-          accountKey: `user-available:${request.authUser.id}`,
-          walletUserId: request.authUser.id,
-          direction: 'debit',
-          amount: timing.value.stakeStars,
-        },
-        {
-          accountKey: escrowAccountKey,
-          walletUserId: request.authUser.id,
-          direction: 'credit',
-          amount: timing.value.stakeStars,
-        },
-      ],
-    });
     await client.query('COMMIT');
     // XP is awarded after the commit: the challenge exists in the database now,
-    // and a failure here can never undo the Stars reservation.
+    // and a failure here can never undo the publication.
     void awardPublishedChallenge(pool, {
       challengeId: challenge.id, creatorUserId: request.authUser.id,
     });
@@ -1294,9 +1258,9 @@ app.post('/api/challenges/:id/accept', requireAuth, async (request, response) =>
       response.status(409).json({ error: 'El plazo para aceptar este reto ya terminó.' });
       return;
     }
-    if (result.outcome === 'not_staked') {
+    if (result.outcome === 'not_duel') {
       await client.query('ROLLBACK');
-      response.status(409).json({ error: 'Este reto no admite aceptación con apuesta.' });
+      response.status(409).json({ error: 'Este reto no se juega como duelo.' });
       return;
     }
     if (result.outcome === 'already_matched' || result.outcome === 'already_terminal') {
@@ -1586,6 +1550,8 @@ app.post('/api/challenges/:id/settle', requireAuth, async (request, response) =>
       community: result.community ?? null,
       // A tie is a shared trophy: nobody lost, and the screen offers a rematch.
       tied: result.basis === 'tie',
+      // Stars are earned, never staked: what each player got from this duel.
+      rewards: result.rewards ?? [],
       settledAt: result.settledAt,
       alreadySettled: result.outcome === 'already_settled',
     });
@@ -1610,6 +1576,12 @@ app.get('/api/challenges/:id', optionalAuth, async (request, response) => {
            c.participation_mode,
            c.starts_at, c.ends_at, c.created_by AS creator_id, u.display_name AS creator_name,
            (SELECT count(*) FROM challenge_evidence e WHERE e.challenge_id = c.id)::int AS evidence_count,
+           -- The Stars this duel granted the viewer, straight from the ledger.
+           (SELECT COALESCE(sum(p.amount), 0)
+              FROM stars_ledger_postings p
+              JOIN stars_ledger_transactions t ON t.id = p.transaction_id
+             WHERE t.event_key = 'duel-reward:' || c.id::text
+               AND p.direction = 'credit' AND p.wallet_user_id = $2::uuid)::int AS stars_earned,
            opponent.display_name AS opponent_name
     FROM challenges c
     LEFT JOIN users u ON u.id = c.created_by
@@ -1667,6 +1639,7 @@ app.get('/api/challenges/:id', optionalAuth, async (request, response) => {
     opponentName: challenge.opponent_name ?? null,
     // Both showed up and the votes did not separate them: a shared trophy.
     tied: challenge.status === 'refunded' && challenge.evidence_count >= 2,
+    starsEarned: challenge.stars_earned,
   });
 });
 

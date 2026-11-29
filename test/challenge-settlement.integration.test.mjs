@@ -35,7 +35,7 @@ async function publish(owner) {
     body: JSON.stringify({
       title: `T012-${runId}-${randomUUID().slice(0, 5)}`,
       description: 'Reto de integración para liquidar una apuesta una sola vez.',
-      category: 'fitness', stakeStars: 50, timingPreset: 'immediate',
+      category: 'fitness', timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),
   });
@@ -93,6 +93,9 @@ async function cleanupChallenge(challengeId) {
   `, [challengeId]);
   const challenge = rows[0];
   if (!challenge) return;
+  // Duels hold no Stars any more: the platform grants rewards and nothing is in
+  // escrow, so there is nothing to undo.
+  if (Number(challenge.stake_stars) === 0) return;
   if (challenge.status === 'refunded') return;
   if (challenge.released) {
     if (challenge.status === 'matched') {
@@ -174,8 +177,10 @@ after(async () => {
   await pool.end();
 });
 
-test('settlement pays the only validated proof once and refunds inconclusive outcomes atomically', async () => {
+test('settlement rewards the only validated proof once, grants nothing for an unplayed duel, and is atomic', async () => {
   const [creator, opponent, voterA, voterB, voterC, outsider] = users;
+  const creatorStart = Number((await walletState(creator)).available);
+  const opponentStart = Number((await walletState(opponent)).available);
 
   const winnerDuel = await createMatchedDuel(creator, opponent);
   const ownerProof = await submit(creator, winnerDuel.id);
@@ -197,11 +202,13 @@ test('settlement pays the only validated proof once and refunds inconclusive out
   const result = await pool.query('SELECT status, winner_user_id, settlement_event_key FROM challenges WHERE id=$1', [winnerDuel.id]);
   assert.equal(result.rows[0].status, 'settled');
   assert.equal(result.rows[0].winner_user_id, creator.user.id);
-  assert.equal(result.rows[0].settlement_event_key, `challenge-settlement-payout:${winnerDuel.id}`);
+  assert.equal(result.rows[0].settlement_event_key, `duel-reward:${winnerDuel.id}`);
   const payout = await pool.query("SELECT count(*)::int AS count FROM stars_ledger_transactions WHERE event_key=$1", [result.rows[0].settlement_event_key]);
-  assert.equal(payout.rows[0].count, 1);
-  assert.deepEqual(await walletState(creator), { available: '550', reserved: '0' });
-  assert.deepEqual(await walletState(opponent), { available: '450', reserved: '0' });
+  assert.equal(payout.rows[0].count, 1, 'the reward is granted exactly once despite two concurrent settles');
+  // The platform grants the Stars and nobody pays anybody. The opponent never
+  // uploaded, so only the winner earns: 30.
+  assert.deepEqual(await walletState(creator), { available: String(creatorStart + 30), reserved: '0' });
+  assert.deepEqual(await walletState(opponent), { available: String(opponentStart), reserved: '0' });
   const retry = await settle(opponent, winnerDuel.id);
   assert.equal(retry.status, 200);
   assert.equal((await retry.json()).alreadySettled, true);
@@ -214,6 +221,8 @@ test('settlement pays the only validated proof once and refunds inconclusive out
   assert.equal(automaticResults[0].status, 'refunded');
   assert.equal(automaticResults[0].winnerUserId, null);
   assert.equal((await settle(creator, absentDuel.id)).status, 200);
+  const absentEvents = await pool.query('SELECT count(*)::int AS count FROM stars_ledger_transactions WHERE challenge_id=$1', [absentDuel.id]);
+  assert.equal(absentEvents.rows[0].count, 0, 'a duel nobody played grants nothing');
   await cleanupChallenge(absentDuel.id);
 
   const bothValidDuel = await createMatchedDuel(creator, opponent);
@@ -225,8 +234,8 @@ test('settlement pays the only validated proof once and refunds inconclusive out
     await vote(voter, bothValidDuel.id, opponentProof.id, true);
   }
   await closeChallenge(bothValidDuel.id);
-  // Everyone approved both proofs: nobody wins on the votes, so it is a tie and
-  // both stakes go back. The pot is never handed out by chance.
+  // Everyone approved both proofs: nobody wins on the votes, so it is a tie.
+  // Nothing is ever handed out by chance.
   const bothValid = await settle(opponent, bothValidDuel.id);
   const bothValidBody = await bothValid.json();
   assert.equal(bothValidBody.status, 'refunded');
@@ -271,14 +280,16 @@ test('settlement pays the only validated proof once and refunds inconclusive out
     CREATE TRIGGER test_t012_reject_settlement
     BEFORE UPDATE ON challenges FOR EACH ROW EXECUTE FUNCTION test_t012_reject_settlement();
   `);
+  const beforeFailure = { creator: await walletState(creator), opponent: await walletState(opponent) };
   const originalConsoleError = console.error;
   try {
     console.error = () => {};
     assert.equal((await settle(creator, failedDuel.id)).status, 500);
-    assert.deepEqual(await walletState(creator), { available: '450', reserved: '50' });
-    assert.deepEqual(await walletState(opponent), { available: '450', reserved: '50' });
+    // The reward rolls back with the failed settlement.
+    assert.deepEqual(await walletState(creator), beforeFailure.creator);
+    assert.deepEqual(await walletState(opponent), beforeFailure.opponent);
     assert.equal((await pool.query('SELECT status FROM challenges WHERE id=$1', [failedDuel.id])).rows[0].status, 'matched');
-    assert.equal((await pool.query('SELECT count(*)::int AS count FROM stars_ledger_transactions WHERE challenge_id=$1 AND event_type IN (\'duel_payout\', \'stake_release\')', [failedDuel.id])).rows[0].count, 0);
+    assert.equal((await pool.query('SELECT count(*)::int AS count FROM stars_ledger_transactions WHERE challenge_id=$1 AND event_type IN (\'duel_payout\', \'stake_release\', \'duel_reward\')', [failedDuel.id])).rows[0].count, 0);
   } finally {
     console.error = originalConsoleError;
     await pool.query('DROP TRIGGER IF EXISTS test_t012_reject_settlement ON challenges');

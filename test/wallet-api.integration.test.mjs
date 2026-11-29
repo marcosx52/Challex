@@ -44,30 +44,25 @@ test('wallet API returns ledger-derived available/reserved amounts and bounded t
 
   const invalidLimit = await fetch(`${baseUrl}/api/wallet?limit=101`, { headers });
   assert.equal(invalidLimit.status, 400);
+  // Publishing and cancelling a duel never touches the wallet: Stars are not staked.
   const published = await fetch(`${baseUrl}/api/challenges`, {
     method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       title: `Wallet test ${randomUUID().slice(0, 6)}`, description: 'Verificación de movimientos reales.',
-      category: 'fitness', stakeStars: 50, timingPreset: 'immediate', creatorTimezone: 'America/Argentina/Buenos_Aires',
+      category: 'fitness', timingPreset: 'immediate', creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),
   });
   assert.equal(published.status, 201);
   const challenge = await published.json();
 
-  const reserved = await fetch(`${baseUrl}/api/wallet`, { headers }).then((response) => response.json());
-  assert.equal(reserved.availableStars, 450);
-  assert.equal(reserved.reservedStars, 50);
-  assert.equal(reserved.history[0].eventType, 'stake_reservation');
-  assert.equal(reserved.history[0].availableDelta, -50);
-  assert.equal(reserved.history[0].reservedDelta, 50);
-  assert.equal(reserved.history[0].challengeId, challenge.id);
+  const afterPublish = await fetch(`${baseUrl}/api/wallet`, { headers }).then((response) => response.json());
+  assert.equal(afterPublish.availableStars, 500);
+  assert.equal(afterPublish.reservedStars, 0);
+  assert.equal(afterPublish.history.length, initial.history.length, 'no new movement');
 
   const cancelled = await fetch(`${baseUrl}/api/challenges/${challenge.id}/cancel`, { method: 'POST', headers });
   assert.equal(cancelled.status, 200);
-  const refunded = await fetch(`${baseUrl}/api/wallet`, { headers }).then((response) => response.json());
-  assert.equal(refunded.availableStars, 500);
-  assert.equal(refunded.reservedStars, 0);
-  assert.equal(refunded.history[0].eventType, 'stake_release');
-  assert.equal(refunded.history[0].availableDelta, 50);
-  assert.equal(refunded.history[0].reservedDelta, -50);
+  const afterCancel = await fetch(`${baseUrl}/api/wallet`, { headers }).then((response) => response.json());
+  assert.equal(afterCancel.availableStars, 500);
+  assert.equal(afterCancel.history.length, initial.history.length);
 });

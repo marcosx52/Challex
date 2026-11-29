@@ -2,11 +2,12 @@ import { postStarsTransaction } from './stars-ledger.mjs';
 
 async function releaseLockedChallenge(client, challenge, status) {
   const stakeStars = Number(challenge.stake_stars);
-  if (!Number.isSafeInteger(stakeStars) || stakeStars <= 0) {
-    throw new Error(`Challenge ${challenge.id} does not have a refundable stake.`);
+  if (!Number.isSafeInteger(stakeStars) || stakeStars < 0) {
+    throw new Error(`Challenge ${challenge.id} has an invalid stake.`);
   }
 
-  await postStarsTransaction(client, {
+  // Only duels published before Stars stopped being staked have escrow to release.
+  if (stakeStars > 0) await postStarsTransaction(client, {
     eventKey: `challenge-refund:${challenge.id}`,
     eventType: 'stake_release',
     subjectUserId: challenge.created_by,
@@ -37,7 +38,7 @@ async function releaseLockedChallenge(client, challenge, status) {
 
 export async function cancelOpenStakedChallenge(client, { challengeId, ownerUserId }) {
   const { rows } = await client.query(`
-    SELECT id, created_by, stake_stars, status,
+    SELECT id, created_by, stake_stars, status, timing_preset,
            acceptance_expires_at <= clock_timestamp() AS acceptance_expired
     FROM challenges
     WHERE id = $1
@@ -46,7 +47,7 @@ export async function cancelOpenStakedChallenge(client, { challengeId, ownerUser
   const challenge = rows[0];
   if (!challenge || challenge.created_by !== ownerUserId) return { outcome: 'not_found' };
   if (challenge.status !== 'open') return { outcome: 'already_terminal', status: challenge.status };
-  if (Number(challenge.stake_stars) <= 0) return { outcome: 'not_staked' };
+  if (!challenge.timing_preset) return { outcome: 'not_staked' };
 
   const status = challenge.acceptance_expired ? 'expired' : 'cancelled';
   return { outcome: 'refunded', ...await releaseLockedChallenge(client, challenge, status) };
@@ -73,7 +74,7 @@ export async function expireUnmatchedChallenges(database, {
       SELECT id, created_by, stake_stars, status
       FROM challenges
       WHERE status = 'open'
-        AND stake_stars > 0
+        AND timing_preset IS NOT NULL
         AND acceptance_expires_at <= $1
         ${scope}
       ORDER BY acceptance_expires_at, id
@@ -106,7 +107,7 @@ export function startChallengeExpiryWorker(database, {
     running = true;
     try {
       const expired = await expireUnmatchedChallenges(database, { now: new Date(), limit: batchSize });
-      if (expired.length > 0) logger.info(`Refunded ${expired.length} expired challenge stake(s).`);
+      if (expired.length > 0) logger.info(`Expired ${expired.length} unmatched challenge(s).`);
     } catch (error) {
       logger.error('Challenge expiry sweep failed:', error);
     } finally {
