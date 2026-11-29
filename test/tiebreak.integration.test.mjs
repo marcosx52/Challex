@@ -105,7 +105,7 @@ async function intoTiebreak(challengeId) {
   );
 }
 
-/** Past the community window too, so only the draw is left. */
+/** Past the community window too, so only a tie is left. */
 async function pastTiebreak(challengeId) {
   await pool.query(
     "UPDATE challenges SET starts_at=now()-interval '50 hours', ends_at=now()-interval '49 hours' WHERE id=$1",
@@ -190,7 +190,7 @@ after(async () => {
   await pool.end();
 });
 
-test('a duel in its community window waits instead of falling straight to the draw', async () => {
+test('a duel in its community window waits instead of falling straight to a tie', async () => {
   const [ana, beto] = users;
   const duel = await createMatchedDuel(ana, beto);
   await submit(ana, duel.id);
@@ -254,7 +254,7 @@ test('the participants do not get a second vote in the community round', async (
   await pastTiebreak(duel.id);
 });
 
-test('a clear community majority settles the duel without any draw', async () => {
+test('a clear community majority settles the duel without a tie', async () => {
   const [ana, beto, c1, c2, c3, c4] = users;
   const duel = await createMatchedDuel(ana, beto);
   await submit(ana, duel.id);
@@ -297,13 +297,13 @@ test('one vote cannot buy a duel: below the minimum it falls through', async () 
   const stillOpen = await settle(ana, duel.id);
   assert.equal(stillOpen.status, 409);
 
-  // And once the window closes it goes to the draw, not to that one voter.
+  // And once the window closes it is a tie and refunded, not won by that one voter.
   await pastTiebreak(duel.id);
   const settled = await settle(ana, duel.id);
   assert.equal(settled.status, 200);
   const body = await settled.json();
-  assert.equal(body.basis, 'draw');
-  assert.notEqual(body.winnerUserId, c1.user.id);
+  assert.equal(body.basis, 'tie');
+  assert.equal(body.winnerUserId, null);
   await cleanupChallenge(duel.id);
 });
 
@@ -327,7 +327,7 @@ test('a split community vote does not decide anything', async () => {
 
   await pastTiebreak(duel.id);
   const final = await settle(ana, duel.id);
-  assert.equal((await final.json()).basis, 'draw');
+  assert.equal((await final.json()).basis, 'tie');
   await cleanupChallenge(duel.id);
 });
 
@@ -353,7 +353,7 @@ test('a duel in its community window is still readable by its own players', asyn
   await pastTiebreak(duel.id);
 });
 
-test('a duel the community never votes on still resolves, by draw', async () => {
+test('a duel the community never votes on still resolves, as a refunded tie', async () => {
   const [ana, beto] = users;
   const duel = await createMatchedDuel(ana, beto);
   await submit(ana, duel.id);
@@ -366,7 +366,8 @@ test('a duel the community never votes on still resolves, by draw', async () => 
   const settled = await settle(ana, duel.id);
   assert.equal(settled.status, 200, 'the community cannot stall a duel by ignoring it');
   const body = await settled.json();
-  assert.equal(body.basis, 'draw');
-  assert.ok(body.draw.seed, 'and it is the verifiable draw');
+  assert.equal(body.basis, 'tie');
+  assert.equal(body.status, 'refunded');
+  assert.equal(body.draw, null, 'and no draw is run');
   await cleanupChallenge(duel.id);
 });

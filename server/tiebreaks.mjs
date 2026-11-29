@@ -12,7 +12,7 @@
  * definition, because a stranger just acted on it.
  *
  * **The community is the last word before chance, not the only word.** A duel
- * that nobody votes on still resolves: it goes to the committed draw. This feed
+ * that nobody votes on still resolves: it ends as a tie and both stakes are refunded. This feed
  * can therefore only ever improve a tiebreak, never stall it.
  */
 

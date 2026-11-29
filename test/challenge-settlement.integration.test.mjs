@@ -225,15 +225,14 @@ test('settlement pays the only validated proof once and refunds inconclusive out
     await vote(voter, bothValidDuel.id, opponentProof.id, true);
   }
   await closeChallenge(bothValidDuel.id);
-  // Everyone approved both proofs: nobody wins on the votes, so this is the one
-  // shape that reaches the draw. It used to refund; now the pot goes to a
-  // verifiable random winner, because both players did the work.
+  // Everyone approved both proofs: nobody wins on the votes, so it is a tie and
+  // both stakes go back. The pot is never handed out by chance.
   const bothValid = await settle(opponent, bothValidDuel.id);
   const bothValidBody = await bothValid.json();
-  assert.equal(bothValidBody.status, 'settled');
-  assert.equal(bothValidBody.basis, 'draw');
-  assert.ok(bothValidBody.winnerUserId);
-  assert.equal(bothValidBody.draw.label, 'Ganador por azar');
+  assert.equal(bothValidBody.status, 'refunded');
+  assert.equal(bothValidBody.basis, 'tie');
+  assert.equal(bothValidBody.winnerUserId, null);
+  assert.equal(bothValidBody.draw, null);
   await cleanupChallenge(bothValidDuel.id);
 
   // Only the creator showed up. This used to be "no quorum, refund", which let
