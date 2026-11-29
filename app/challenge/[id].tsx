@@ -58,12 +58,15 @@ type Challenge = {
   winnerUserId?: string | null;
   settledAt?: string | null;
   participationMode?: 'duel' | 'weekly';
+  groupId?: string | null;
+  groupName?: string | null;
 };
 
 type Evidence = {
   id: string; participantUserId: string; participantName: string; mediaType: string;
   submittedAt: string; hasMedia: boolean; voteCount: number; validCount: number;
   myVote: boolean | null; canVote: boolean; mediaUrl: string | null;
+  eligibleVoters?: number | null;
 };
 
 /**
@@ -145,6 +148,8 @@ function resultWindowLabel(challenge: Challenge): string {
   if (challenge.status === 'matched') {
     const closes = new Date(challenge.endsAt).getTime();
     const earliest = new Date(closes + 24 * 60 * 60 * 1000);
+    // A group duel has no community round: the group votes for 24 hours and that is it.
+    if (challenge.groupId) return formatDate(earliest.toISOString(), challenge.creatorTimezone);
     const latest = new Date(closes + 48 * 60 * 60 * 1000);
     const day = (value: Date) => new Intl.DateTimeFormat('es-AR', {
       day: 'numeric', month: 'short', ...(challenge.creatorTimezone ? { timeZone: challenge.creatorTimezone } : {}),
@@ -769,7 +774,9 @@ export default function ChallengeDetailScreen() {
                   <Text size={13} color={theme.textMuted} style={{ lineHeight: 19 }}>
                     {currentTime < new Date(challenge.endsAt).getTime()
                       ? `Podés enviar una prueba hasta ${formatDate(challenge.endsAt, challenge.creatorTimezone)}.`
-                      : 'Las pruebas se pueden consultar y votar durante 24 horas después del cierre.'}
+                      : challenge.groupId
+                        ? `Vota todo ${challenge.groupName ?? 'el grupo'}, cada uno las pruebas que no son suyas. La votación cierra 24 horas después del reto.`
+                        : 'Las pruebas se pueden consultar y votar durante 24 horas después del cierre.'}
                   </Text>
                   {evidenceError && <Text size={12} color={theme.danger}>{evidenceError}</Text>}
                   {evidenceBusy && <ActivityIndicator color={theme.primary} />}
@@ -780,6 +787,7 @@ export default function ChallengeDetailScreen() {
                         <Text display uppercase weight="800" size={12}>Prueba de {item.participantName}</Text>
                         <Text size={12} color={theme.textMuted} style={{ lineHeight: 18 }}>
                           Enviada {formatDate(item.submittedAt)} · {item.validCount}/{item.voteCount} votos válidos
+                          {typeof item.eligibleVoters === 'number' ? ` · votó ${item.voteCount} de ${item.eligibleVoters}` : ''}
                         </Text>
                       </View>
                       {item.mediaUrl && mediaUris[item.id] && <ChallengeEvidenceMedia uri={mediaUris[item.id]} mediaType={item.mediaType} />}

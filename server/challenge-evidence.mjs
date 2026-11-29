@@ -43,7 +43,7 @@ export async function recordChallengeEvidence(client, {
 export async function recordChallengeEvidenceVote(client, { challengeId, evidenceId, voterUserId, isValid }) {
   const { rows } = await client.query(`
     SELECT challenge.id, challenge.created_by, challenge.accepted_by, challenge.status,
-           challenge.participation_mode,
+           challenge.participation_mode, challenge.group_id,
            challenge.ends_at, evidence.id AS evidence_id,
            evidence.participant_user_id AS evidence_owner_user_id,
            clock_timestamp() AS current_time
@@ -65,8 +65,7 @@ export async function recordChallengeEvidenceVote(client, { challengeId, evidenc
     // yourself.
     : voterUserId === record.evidence_owner_user_id) return { outcome: 'ineligible' };
   const now = new Date(record.current_time).getTime();
-  const windows = duelWindows(record.ends_at);
-  const phase = duelPhase(record.ends_at, now);
+  const phase = duelPhase(record.ends_at, now, { group: record.group_id !== null });
 
   // The tiebreak window is a second, public round. It is open to the community
   // but not to the two players: they already had their own window, and letting

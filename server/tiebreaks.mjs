@@ -60,6 +60,8 @@ export async function listOpenTiebreaks(database, { limit = 30, challengeId = nu
     JOIN users creator ON creator.id = c.created_by
     JOIN users opponent ON opponent.id = c.accepted_by
     WHERE c.status = 'matched'
+      -- Group duels are private and have no community round.
+      AND c.group_id IS NULL
       AND c.ends_at + interval '24 hours' <= clock_timestamp()
       AND c.ends_at + interval '48 hours' > clock_timestamp()
       AND evidence.media_delete_after > clock_timestamp()
