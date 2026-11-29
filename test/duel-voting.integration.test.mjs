@@ -8,7 +8,6 @@ process.env.DATABASE_URL = getTestDatabaseUrl();
 
 const { app, pool } = await import('../server/index.mjs');
 const { postStarsTransaction } = await import('../server/stars-ledger.mjs');
-const { commitmentFor, verifyDraw, winnerFromSeed } = await import('../server/duel-draw.mjs');
 
 /**
  * The tie-break.
@@ -53,7 +52,7 @@ async function createMatchedDuel(creator, opponent) {
     headers: { ...headers(creator), 'Content-Type': 'application/json' },
     body: JSON.stringify({
       title: `T021-${runId}-${randomUUID().slice(0, 5)}`,
-      description: 'Duelo de integración para comprobar el sorteo del empate.',
+      description: 'Duelo de integración para comprobar el empate.',
       category: 'fitness',
       stakeStars: 50,
       timingPreset: 'immediate',
@@ -206,31 +205,6 @@ after(async () => {
   await pool.end();
 });
 
-test('the draw seed is committed when the duel is matched, not when it is needed', async () => {
-  const [ana, beto] = users;
-  const duel = await createMatchedDuel(ana, beto);
-
-  const { rows } = await pool.query(
-    'SELECT draw_seed, draw_commitment, draw_used_at FROM challenges WHERE id=$1',
-    [duel.id],
-  );
-  assert.ok(rows[0].draw_seed, 'the seed exists from the moment the duel is real');
-  assert.ok(rows[0].draw_commitment);
-  assert.equal(rows[0].draw_used_at, null, 'and it has not been used yet');
-
-  // The commitment is what a player can see, and it has to match the seed.
-  assert.equal(commitmentFor(rows[0].draw_seed), rows[0].draw_commitment);
-  assert.equal(verifyDraw(rows[0].draw_seed, rows[0].draw_commitment), true);
-
-  // The duel API publishes the commitment while the duel runs, so a player can
-  // check later that nobody swapped the seed in the meantime.
-  const detail = await (await fetch(`${baseUrl}/api/challenges/${duel.id}`, {
-    headers: headers(ana),
-  })).json();
-  assert.equal(detail.drawCommitment, rows[0].draw_commitment);
-  assert.equal(detail.drawUsed, false);
-});
-
 test('a challenger can now judge their own duel: the participants vote each other', async () => {
   const [ana, beto] = users;
   const duel = await createMatchedDuel(ana, beto);
@@ -262,11 +236,11 @@ test('a participant verdict decides the duel, with no third party needed', async
   const body = await settled.json();
   assert.equal(body.basis, 'judged');
   assert.equal(body.winnerUserId, ana.user.id);
-  assert.equal(body.draw, null, 'no draw was needed, so none is reported');
+  assert.equal(body.tied, false);
   await cleanupChallenge(duel.id);
 });
 
-test('level duel: both stakes are refunded and no draw is run', async () => {
+test('level duel: a shared trophy, both stakes refunded and no draw', async () => {
   const [ana, beto] = users;
   const duel = await createMatchedDuel(ana, beto);
   const betoProof = await submit(beto, duel.id);
@@ -291,36 +265,12 @@ test('level duel: both stakes are refunded and no draw is run', async () => {
   assert.equal(body.basis, 'tie', 'a level duel is refunded, never decided by chance');
   assert.equal(body.status, 'refunded');
   assert.equal(body.winnerUserId, null);
-  assert.equal(body.draw, null, 'no draw is reported');
+  assert.equal(body.tied, true, 'a tie is reported as a shared trophy');
   assert.equal(await balanceOf(ana.user.id), before.ana + 50);
   assert.equal(await balanceOf(beto.user.id), before.beto + 50);
 
-  // The seed was never used, so it stays hidden.
-  const { rows } = await pool.query('SELECT draw_used_at FROM challenges WHERE id=$1', [duel.id]);
-  assert.equal(rows[0].draw_used_at, null);
+  // The duel itself says it was a tie, so reopening it shows the shared trophy.
+  const detail = await (await fetch(`${baseUrl}/api/challenges/${duel.id}`, { headers: headers(ana) })).json();
+  assert.equal(detail.tied, true);
   await cleanupChallenge(duel.id);
-});
-
-test('the draw lands both ways, and never depends on argument order', () => {
-  // Asserted on the derivation itself rather than through a handful of duels:
-  // six duels land on one player about 3% of the time, which is a test that
-  // fails for no reason. Forty seeds always cover both outcomes, and the same
-  // seed always reproduces the same winner whoever is asked first.
-  const pair = [
-    '3a1f9c2e-1111-4111-8111-111111111111',
-    '7b2e0d4f-2222-4222-8222-222222222222',
-  ];
-  const winners = new Set();
-  for (let index = 0; index < 40; index += 1) {
-    const seed = `semilla-de-prueba-${index}`;
-    const result = winnerFromSeed('duelo-de-prueba', seed, pair);
-    assert.ok(pair.includes(result.winnerUserId), 'the winner is one of the two players');
-    // Reversing the participants cannot change the outcome.
-    const reversed = winnerFromSeed('duelo-de-prueba', seed, [...pair].reverse());
-    assert.equal(reversed.winnerUserId, result.winnerUserId, 'the draw does not depend on who is listed first');
-    // And the same seed always gives the same answer.
-    assert.equal(winnerFromSeed('duelo-de-prueba', seed, pair).winnerUserId, result.winnerUserId);
-    winners.add(result.winnerUserId);
-  }
-  assert.equal(winners.size, 2, 'over forty seeds both players come up, so it is not rigged');
 });

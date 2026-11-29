@@ -186,8 +186,6 @@ export async function settleChallenge(client, challengeId, { requesterUserId = n
     // Present only when the community settled it, so the screen can say how
     // many people decided rather than implying the votes were unanimous.
     community,
-    // Ties are refunded now, so no settlement is ever decided by a draw.
-    draw: null,
     alreadySettled: false,
     participantIds,
   };

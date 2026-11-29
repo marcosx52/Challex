@@ -74,15 +74,16 @@ export function weeklyCompletion({ evidenceId, userId, completedAt }) {
 
 /**
  * Settlement awards every participant their terminal outcome: the winner
- * `duel_won` (75), the loser `duel_lost` (50), and everyone `duel_refunded` (10)
- * when the challenge was inconclusive.
+ * `duel_won` (75), the loser `duel_lost` (50), both players `duel_tied` (60)
+ * when both showed up and nobody could separate them, and everyone
+ * `duel_refunded` (10) when nobody showed up.
  */
-export function settledChallenge({ challengeId, userId, winnerUserId, settledAt }) {
+export function settledChallenge({ challengeId, userId, winnerUserId, tied = false, settledAt }) {
   return {
     userId,
     reason: winnerUserId
       ? (userId === winnerUserId ? 'duel_won' : 'duel_lost')
-      : 'duel_refunded',
+      : (tied ? 'duel_tied' : 'duel_refunded'),
     sourceType: 'challenge',
     sourceId: challengeId,
     activityDate: dayOf(settledAt),

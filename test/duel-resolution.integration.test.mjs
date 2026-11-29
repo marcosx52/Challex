@@ -266,7 +266,7 @@ test('both showed up and nobody voted: it is a tie and both stakes are refunded'
   assert.equal(body.basis, 'tie');
   assert.equal(body.status, 'refunded');
   assert.equal(body.winnerUserId, null, 'a tie has no winner');
-  assert.equal(body.draw, null, 'and no draw is run');
+  assert.equal(body.tied, true, 'a shared trophy');
   assert.equal(await balanceOf(ana.user.id), anaBefore + STAKE);
   assert.equal(await balanceOf(beto.user.id), betoBefore + STAKE);
 });
@@ -316,7 +316,7 @@ test('a split vote is also a tie, so both stakes are refunded', async () => {
   // One approval each is not a decision, so it is a tie.
   assert.equal(body.basis, 'tie');
   assert.equal(body.winnerUserId, null);
-  assert.equal(body.draw, null);
+  assert.equal(body.tied, true);
   assert.equal(await balanceOf(ana.user.id), anaBefore + STAKE);
   assert.equal(await balanceOf(beto.user.id), betoBefore + STAKE);
 });

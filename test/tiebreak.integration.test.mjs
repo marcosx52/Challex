@@ -277,7 +277,7 @@ test('a clear community majority settles the duel without a tie', async () => {
   const body = await settled.json();
   assert.equal(body.basis, 'community');
   assert.equal(body.winnerUserId, ana.user.id);
-  assert.equal(body.draw, null, 'no draw was needed');
+  assert.equal(body.tied, false, 'the community decided it');
   assert.ok(body.community, 'and it reports who decided');
   assert.equal(body.community.votes, 5, 'all five community votes, including the split one');
   await cleanupChallenge(duel.id);
@@ -368,6 +368,6 @@ test('a duel the community never votes on still resolves, as a refunded tie', as
   const body = await settled.json();
   assert.equal(body.basis, 'tie');
   assert.equal(body.status, 'refunded');
-  assert.equal(body.draw, null, 'and no draw is run');
+  assert.equal(body.tied, true, 'a shared trophy');
   await cleanupChallenge(duel.id);
 });

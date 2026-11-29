@@ -48,7 +48,6 @@ import {
 } from './friends.mjs';
 import { BADGE_CATALOG, BADGE_RARITIES, rankForLevel } from './progression-badges.mjs';
 import { readProgressionStats, readWinStreak } from './progression-stats.mjs';
-import { DRAW_DISCLOSURE } from './duel-draw.mjs';
 import { listOpenTiebreaks } from './tiebreaks.mjs';
 import { TIEBREAK_WINDOW_MS, VOTING_WINDOW_MS } from './duel-phases.mjs';
 import { REPORT_REASONS, readReportQueue, reportSubject, validateReportInput } from './reports.mjs';
@@ -1568,6 +1567,7 @@ app.post('/api/challenges/:id/settle', requireAuth, async (request, response) =>
         challengeId: result.id,
         participantIds: result.participantIds,
         winnerUserId: result.winnerUserId,
+        tied: result.basis === 'tie',
         settledAt: result.settledAt,
       });
       // A completed challenge qualifies the person who invited them, if any.
@@ -1584,9 +1584,8 @@ app.post('/api/challenges/:id/settle', requireAuth, async (request, response) =>
       // Present only when the community settled it, so the screen can say how
       // many people decided rather than implying the result was unanimous.
       community: result.community ?? null,
-      // Present only when a draw decided this duel, carrying the revealed seed
-      // so anyone can confirm it was committed before the duel ran.
-      draw: result.draw ?? null,
+      // A tie is a shared trophy: nobody lost, and the screen offers a rematch.
+      tied: result.basis === 'tie',
       settledAt: result.settledAt,
       alreadySettled: result.outcome === 'already_settled',
     });
@@ -1610,7 +1609,7 @@ app.get('/api/challenges/:id', optionalAuth, async (request, response) => {
            c.evidence_starts_at, c.status, c.accepted_by, c.winner_user_id, c.settled_at,
            c.participation_mode,
            c.starts_at, c.ends_at, c.created_by AS creator_id, u.display_name AS creator_name,
-           c.draw_commitment, c.draw_seed, c.draw_used_at,
+           (SELECT count(*) FROM challenge_evidence e WHERE e.challenge_id = c.id)::int AS evidence_count,
            opponent.display_name AS opponent_name
     FROM challenges c
     LEFT JOIN users u ON u.id = c.created_by
@@ -1664,24 +1663,10 @@ app.get('/api/challenges/:id', optionalAuth, async (request, response) => {
     settledAt: challenge.settled_at,
     startsAt: challenge.starts_at,
     endsAt: challenge.ends_at,
-    // The draw, as far as it can be known while the duel is still running: the
-    // commitment is public from the moment the duel is matched, so a player can
-    // check later that the seed was not swapped in the meantime. The seed itself
-    // stays hidden until it is actually used.
-    drawCommitment: challenge.draw_commitment ?? null,
-    drawUsed: Boolean(challenge.draw_used_at),
-    // Needed to say who the draw picked: the pot goes to one of the two, and
-    // "Ganador por azar" is not an explanation on its own.
+    // Needed to name the rival, on the result and on the rematch.
     opponentName: challenge.opponent_name ?? null,
-    // Once the draw has been used the seed is public, so reopening the duel can
-    // show exactly how the winner came out and let anyone re-check it.
-    draw: challenge.draw_used_at
-      ? {
-        seed: challenge.draw_seed,
-        commitment: challenge.draw_commitment,
-        ...DRAW_DISCLOSURE,
-      }
-      : null,
+    // Both showed up and the votes did not separate them: a shared trophy.
+    tied: challenge.status === 'refunded' && challenge.evidence_count >= 2,
   });
 });
 

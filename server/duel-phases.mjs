@@ -1,7 +1,7 @@
 /**
  * The three windows a duel passes through.
  *
- * A duel used to have one voting window and then a random draw. It now has three
+ * A duel used to have one voting window and then a tie. It now has three
  * phases, and the whole point of putting them here is that the settlement, the
  * vote endpoint and the public tiebreak feed all read the same clock. Three
  * copies of "ends_at plus 24 hours" would drift, and a duel that thinks it is in
@@ -13,7 +13,7 @@
  *   tiebreak  — the votes did not separate them, so the duel goes public and the
  *               community gets a last word. This is where a tie can still be
  *               settled by people rather than by chance.
- *   final     — the tiebreak closed too. Anything still level goes to the draw.
+ *   final     — the tiebreak closed too. Anything still level is a tie: shared trophy, stakes back.
  */
 
 export const VOTING_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -33,7 +33,7 @@ export const TIEBREAK_WINDOW_MS = 24 * 60 * 60 * 1000;
  * A plain majority would let three votes decide a duel, which is the reason the
  * quorum of three was removed in the first place. Sixty percent means a small
  * confident group can decide, but a two-vote split cannot — and anything short of
- * that falls through to the draw rather than to whoever happened to vote.
+ * that falls through to a tie rather than to whoever happened to vote.
  */
 export const COMMUNITY_MAJORITY = 0.6;
 
@@ -74,7 +74,7 @@ export function duelPhase(endsAt, now = Date.now()) {
  * decide a duel they are both parties to.
  *
  * Returns null when the community did not separate them, which is the signal to
- * fall through to the draw.
+ * fall through to a tie.
  */
 export function communityDecision(tallies, { tiebreakOpensAt, now = Date.now(), totalCast }) {
   const at = now instanceof Date ? now.getTime() : now;

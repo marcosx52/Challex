@@ -10,7 +10,6 @@ import { ChallengeEvidenceMedia } from '@/components/ChallengeEvidenceMedia';
 import { challengeTopics } from '@/constants/challengeTopics';
 import { useSp, useTheme, stops } from '@/theme';
 import { apiBaseUrl } from '@/constants/apiBase';
-import { DrawRevealScreen } from './DrawReveal';
 import {
   AvatarFrame,
   Badge,
@@ -50,17 +49,8 @@ type Challenge = {
   // Every status the database can actually hold, so the screen can say
   // what really happened instead of guessing.
   status: 'open' | 'matched' | 'settled' | 'refunded' | 'cancelled' | 'expired';
-  drawCommitment?: string | null;
-  drawUsed?: boolean;
-  draw?: {
-    seed: string;
-    commitment: string;
-    label: string;
-    explanation: string;
-    disclaimer: string;
-    verified: string;
-    verifiedExplanation: string;
-  } | null;
+  // Both showed up and the votes did not separate them: a shared trophy.
+  tied?: boolean;
   acceptedBy?: string | null;
   opponentName?: string | null;
   winnerUserId?: string | null;
@@ -88,7 +78,7 @@ function duelStatusLabel(challenge: Challenge, viewerId: string | null | undefin
       if (!challenge.winnerUserId) return 'SIN GANADOR';
       return challenge.winnerUserId === viewerId ? 'GANASTE' : 'GANÓ OTRO';
     case 'refunded':
-      return 'REEMBOLSADO';
+      return challenge.tied ? 'EMPATE' : 'REEMBOLSADO';
     case 'matched':
       return 'EN CURSO';
     case 'cancelled':
@@ -366,7 +356,7 @@ export default function ChallengeDetailScreen() {
         status?: 'settled' | 'refunded';
         winnerUserId?: string | null;
         settledAt?: string;
-        draw?: Challenge['draw'];
+        tied?: boolean;
       };
       if (!response.ok) throw new Error(result.error || 'El resultado todavía no está listo.');
       setChallenge((current) => current ? {
@@ -374,10 +364,7 @@ export default function ChallengeDetailScreen() {
         status: result.status || 'refunded',
         winnerUserId: result.winnerUserId || null,
         settledAt: result.settledAt || null,
-        // A draw the player just watched resolve is shown straight away, rather
-        // than making them reopen the duel to find out what happened to it.
-        draw: result.draw ?? current.draw,
-        drawUsed: result.draw ? true : current.drawUsed,
+        tied: Boolean(result.tied),
       } : current);
       await refreshWallet();
     } catch (cause) {
@@ -404,26 +391,6 @@ export default function ChallengeDetailScreen() {
   ) && !evidence.some((item) => item.participantUserId === user?.id));
 
   const gap = sp(12);
-
-  // A duel decided by the draw leads with the draw. Burying it would let a lucky
-  // win read as a deserved one, which is the one thing this outcome must not do.
-  if (challenge?.draw && challenge.winnerUserId) {
-    const drawn = challenge;
-    const viewerWon = drawn.winnerUserId === user?.id;
-    const winnerName = drawn.winnerUserId === drawn.creatorId
-      ? drawn.creatorName || 'CHALLEX'
-      : drawn.opponentName || 'tu rival';
-    return (
-      <DrawRevealScreen
-        winnerName={viewerWon ? 'Vos' : winnerName}
-        isViewerWinner={viewerWon}
-        pot={drawn.stakeStars * 2}
-        draw={drawn.draw!}
-        onBack={() => router.back()}
-        onOpenWallet={() => router.push('/(tabs)/perfil')}
-      />
-    );
-  }
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
@@ -890,11 +857,32 @@ export default function ChallengeDetailScreen() {
             {(challenge.status === 'settled' || challenge.status === 'refunded') && (
               <Card style={{ gap: sp(10) }}>
                 <Text display uppercase weight="800" size={12} color={theme.gold}>
-                  {challenge.status === 'settled' ? challenge.winnerUserId === user?.id ? '¡Ganaste el duelo!' : 'Duelo finalizado' : 'Apuesta devuelta'}
+                  {challenge.status === 'settled'
+                    ? challenge.winnerUserId === user?.id ? '¡Ganaste el duelo!' : 'Duelo finalizado'
+                    : challenge.tied ? 'Empate · Trofeo compartido' : 'Apuesta devuelta'}
                 </Text>
                 <Text size={13} color={theme.textMuted} style={{ lineHeight: 19 }}>
-                  {challenge.status === 'refunded' ? 'El resultado no tuvo una mayoría concluyente. Se devolvieron las apuestas.' : `Resultado guardado ${challenge.settledAt ? formatDate(challenge.settledAt, challenge.creatorTimezone) : ''}`}
+                  {challenge.status === 'refunded'
+                    ? challenge.tied
+                      ? 'Los dos subieron su prueba y los votos no los separaron. El trofeo es de los dos y se devolvieron las apuestas. ¿Revancha?'
+                      : 'Nadie subió una prueba. Se devolvieron las apuestas.'
+                    : `Resultado guardado ${challenge.settledAt ? formatDate(challenge.settledAt, challenge.creatorTimezone) : ''}`}
                 </Text>
+                {challenge.tied && user && [challenge.creatorId, challenge.acceptedBy].includes(user.id) && (
+                  <Button
+                    label="Revancha"
+                    icon="sword"
+                    full
+                    onPress={() => router.push({
+                      pathname: '/(tabs)/crear',
+                      params: {
+                        rematchTitle: challenge.title,
+                        rematchDescription: challenge.description,
+                        rematchCategory: challenge.category,
+                      },
+                    })}
+                  />
+                )}
                 <Button
                   label="Ver mi wallet"
                   variant="gold"
