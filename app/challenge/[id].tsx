@@ -524,7 +524,7 @@ export default function ChallengeDetailScreen() {
                       </Text>
                     </View>
                   ) : (
-                    <AvatarFrame name={challenge.acceptedBy || 'Rival'} size={64} frame="elite" />
+                    <AvatarFrame name={challenge.opponentName || 'Rival'} size={64} frame="elite" />
                   )}
                 </View>
               </View>

@@ -131,6 +131,10 @@ test('every member judges every proof but their own, and strangers cannot', asyn
   const { challenge, anaProof, betoProof } = await groupDuel();
   await endedHoursAgo(challenge.id, 1);
 
+  // The jury can open the duel itself, not only its proofs; a stranger cannot.
+  assert.equal((await call(cora, 'GET', `/api/challenges/${challenge.id}`)).status, 200);
+  assert.equal((await call(stranger, 'GET', `/api/challenges/${challenge.id}`)).status, 404);
+
   const forCora = await (await call(cora, 'GET', `/api/challenges/${challenge.id}/evidence`)).json();
   assert.equal(forCora.groupVote, true);
   assert.deepEqual(forCora.evidence.map((item) => item.canVote), [true, true]);
@@ -163,6 +167,7 @@ test('every member judges every proof but their own, and strangers cannot', asyn
   assert.equal(result.status, 'settled');
   assert.equal(result.winnerUserId, ana.id);
   assert.equal(result.basis, 'judged');
+  assert.equal((await call(dani, 'GET', `/api/challenges/${challenge.id}`)).status, 200, 'the group sees the result');
 });
 
 test('a level group vote is a tie at 24 hours, and never reaches the public tiebreaks', async () => {
