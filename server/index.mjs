@@ -1793,6 +1793,10 @@ app.get('/api/challenges/:id', optionalAuth, async (request, response) => {
         OR (c.status = 'matched' AND $2::uuid IN (c.created_by, c.accepted_by)
             AND (c.ends_at + $3::interval) > now())
         OR (c.status IN ('settled', 'refunded') AND $2::uuid IN (c.created_by, c.accepted_by))
+        -- In a group the whole group is the jury, so every member follows the
+        -- duel from start to result. challengeVisibleTo above already limits
+        -- this to members.
+        OR (c.group_id IS NOT NULL AND c.status IN ('matched', 'settled', 'refunded'))
       )
   `, [request.params.id, request.authUser?.id ?? null, `${DUEL_VISIBLE_AFTER_MS / 3_600_000} hours`]);
 
