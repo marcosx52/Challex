@@ -4,10 +4,16 @@ import { Client } from 'pg';
 import { getDevelopmentDatabaseUrl } from './development-db-config.mjs';
 import { getTestDatabaseUrl } from './test-db-config.mjs';
 
-const isTestDatabase = process.env.CHALLEX_MIGRATION_TARGET === 'test';
+const target = process.env.CHALLEX_MIGRATION_TARGET;
+const isTestDatabase = target === 'test';
+// A hosted database (Railway) has to be asked for by name: the default stays
+// locked to the local challex_dev so a stray DATABASE_URL never migrates the
+// wrong place by accident.
 const connectionString = isTestDatabase
   ? getTestDatabaseUrl()
-  : getDevelopmentDatabaseUrl();
+  : target === 'hosted'
+    ? process.env.DATABASE_URL
+    : getDevelopmentDatabaseUrl();
 if (!connectionString) {
   throw new Error('DATABASE_URL is required to run local database migrations.');
 }

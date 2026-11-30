@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "npx expo export --platform web",
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://CHALLEX_API_HOST/api/:path*" },
+    { "source": "/challenge/:id", "destination": "/challenge/[id]" },
+    { "source": "/grupo/:id", "destination": "/grupo/[id]" },
+    { "source": "/unirse/:code", "destination": "/unirse/[code]" }
+  ]
+}

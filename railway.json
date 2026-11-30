@@ -1,0 +1,9 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": { "builder": "NIXPACKS", "buildCommand": "npm ci --omit=dev --ignore-scripts" },
+  "deploy": {
+    "startCommand": "CHALLEX_MIGRATION_TARGET=hosted node scripts/run-migrations.mjs && node server/index.mjs",
+    "healthcheckPath": "/api/health",
+    "restartPolicyType": "ON_FAILURE"
+  }
+}

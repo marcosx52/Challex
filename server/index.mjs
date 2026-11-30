@@ -97,6 +97,10 @@ const app = express();
  */
 if (process.env.TRUST_PROXY === '1') {
   app.set('trust proxy', 'loopback');
+} else if (/^[1-9]$/.test(process.env.TRUST_PROXY_HOPS ?? '')) {
+  // Hosted: the request crosses a fixed number of proxies we control (Vercel's
+  // rewrite, then Railway's edge), so the client is that many hops back.
+  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS));
 }
 
 if (!process.env.DATABASE_URL) {
@@ -1851,7 +1855,8 @@ app.use((error, _request, response, _next) => {
 export { app, pool };
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const port = Number(process.env.API_PORT || 3001);
+  // PORT is what hosts like Railway hand the process; API_PORT wins locally.
+  const port = Number(process.env.API_PORT || process.env.PORT || 3001);
   const host = process.env.API_HOST || '127.0.0.1';
   const server = app.listen(port, host, () => {
     console.log(`CHALLEX API listening on http://${host}:${port}`);
