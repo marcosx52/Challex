@@ -1,45 +1,57 @@
-# CHALLEX app
+# Challex
 
-Mobile app scaffold for CHALLEX, built with React Native, Expo SDK 57, Expo Router, and TypeScript.
+App de retos entre amigos. Armás un grupo privado (de 4 a 12 personas) y los invitás con un link de WhatsApp. Alguien tira un reto, cada uno sube su prueba en video (hasta 30 segundos), el grupo vota durante 24 horas y el resultado se comparte.
 
-## Start the local stack
+- Las **Stars** son solo reputación: no se apuestan, no se compran y no se transfieren.
+- Un **empate** es un trofeo compartido o una revancha. Nunca se sortea.
+- Es solo para mayores de 18.
+
+Stack: Expo SDK 57 + Expo Router + TypeScript (las pantallas están en `app/`), API Express (`server/`) y PostgreSQL (migraciones SQL en `db/migrations/`). Por ahora todo corre local.
+
+## Qué hace falta
+
+- Node.js 22 o más nuevo, con npm.
+- PostgreSQL 16 o 18, con `pg_config` en el PATH. En Ubuntu, Mint o Debian:
+  ```sh
+  sudo apt install postgresql postgresql-server-dev-16
+  ```
+  Los scripts levantan **su propio** Postgres en el puerto 5433: no tocan el del sistema (5432).
+- bash y python3. En Windows, usá WSL2.
+- Un usuario normal, no root: Postgres no arranca como root.
+
+## Levantarlo local
 
 ```sh
-npm run db:start
-npm run db:migrate
-npm run api:dev
+npm ci               # dependencias
+npm run db:start     # crea y arranca el Postgres local (127.0.0.1:5433)
+npm run db:migrate   # aplica las migraciones
+npm run api:dev      # API en http://127.0.0.1:3001
 ```
 
-In another terminal, start Expo:
+En otra terminal:
 
 ```sh
-npm start
+npm start            # Expo; la web queda en http://localhost:8081
 ```
 
-Open the web preview at `http://localhost:8081`.
+`db:start` guarda la conexión y la contraseña de la base en `~/.config/challex/api.local.env`, fuera del repo. Ese archivo no se commitea y la app nunca lo lee: solo lo usa la API.
 
-## Tests and checks
+Si querés ver la app con datos: `node scripts/seed-demo.mjs`. Para probarla con gente desde el celular, en la misma red Wi-Fi: `npm run pilot`.
+
+Para apagar la base: `npm run db:stop`.
+
+## Checks antes de abrir un PR
 
 ```sh
-npm run db:start
-npm run db:test:prepare
-npm test
-npm run test:db:check
 npm run lint
 npm run typecheck
+npm test             # prepara la base de test (challex_test) y corre todo
 ```
 
-The built-in Node test runner needs no extra test framework. `npm test` prepares and migrates the disposable `challex_test` database before running unit and real-PostgreSQL integration checks. Its URL is stored in private config outside this repository; test connections refuse remote hosts or databases other than `challex_test`. Development migrations use a version table and refuse anything except the local `challex_dev` URL.
+Los tres tienen que dar verde. `npm test` necesita la base levantada (`npm run db:start`).
 
-## Local PostgreSQL
+## Más
 
-```sh
-npm run db:start
-npm run db:stop
-```
-
-The dev database is an isolated PostgreSQL 18 cluster on `127.0.0.1:5433`, with data stored outside this repository. `db:start` creates a least-privilege `challex_app` login and the `challex_dev` database, then writes server credentials to private config outside the repository at `~/.config/challex/api.local.env`. `db:migrate` applies the SQL migrations. Expo reads only public settings from `.env.local`; keep database credentials in `~/.config/challex/api.local.env` and out of the client process/bundle.
-
-The API exposes challenge reads/creation and local register/login/session/logout endpoints on port `3001`. It binds to `127.0.0.1` by default. Android emulator uses `10.0.2.2`; iOS simulator and web use `localhost`. For a physical device only on a trusted development network, set `API_HOST=0.0.0.0` in `~/.config/challex/api.local.env` and `EXPO_PUBLIC_API_URL` in `.env.local` to the computer's LAN address, such as `http://192.168.1.20:3001`. Do not use real or reused passwords on that unencrypted local connection.
-
-The Profile tab supports local registration and sign-in with a server-backed 500 Stars starting balance. The Create tab publishes seven-day open community challenges after sign-in; owners can cancel them while open. User-created challenges do not lock or award Stars. Challenge acceptance, email verification, recovery, production HTTPS, submissions, and reward settlement are not implemented.
+- `AGENTS.md`: reglas para trabajar con Expo (leer la doc de la v57 y agregar paquetes con `npx expo install`).
+- `scripts/README.md`: detalles del Postgres local.
+- `docs/DEPLOY.md`: cómo publicarlo en Vercel y Railway. Hoy no se usa: está decidido correr todo local.
