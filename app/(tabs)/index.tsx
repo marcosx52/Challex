@@ -265,10 +265,11 @@ export default function HomeScreen() {
                 }}
               >
                 <Text display uppercase weight="700" size={10} color={theme.textMuted} tracking={0.06}>
-                  Espacios
+                  Grupos
                 </Text>
+                {/* Public spaces are an MVP cut: this tile speaks of the private groups now. */}
                 <Text display weight="800" size={20} color={theme.text}>
-                  Global
+                  {groups.length > 0 ? groups.length : 'Armá uno'}
                 </Text>
               </Pressable>
             </View>
@@ -544,10 +545,10 @@ export default function HomeScreen() {
               </View>
               <View style={{ flex: 1 }}>
                 <Text display weight="800" size={13}>
-                  Explorá los espacios
+                  Tus grupos son privados
                 </Text>
                 <Text size={12} color={theme.textMuted} style={{ marginTop: 3 }}>
-                  Globales, abiertos, cerrados o solo para vos.
+                  De 4 a 12 amigos. Entran solo con tu link.
                 </Text>
               </View>
               <Pressable onPress={() => router.push('/(tabs)/squads')} hitSlop={10}>
