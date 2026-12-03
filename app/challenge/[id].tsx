@@ -238,7 +238,7 @@ export default function ChallengeDetailScreen() {
   const uploadEvidence = useCallback(async () => {
     setEvidenceError(null);
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images', 'videos'], allowsEditing: false, quality: 1, videoMaxDuration: 60,
+      mediaTypes: ['images', 'videos'], allowsEditing: false, quality: 1, videoMaxDuration: 30,
     });
     if (result.canceled || !result.assets[0]) return;
     const asset = result.assets[0];
@@ -850,7 +850,7 @@ export default function ChallengeDetailScreen() {
                           their camera roll, waits for the upload, and only then
                           finds out it was two minutes long. */}
                       <Text size={12} color={theme.textDim} style={{ textAlign: 'center', lineHeight: 17 }}>
-                        Foto JPG, PNG o WebP hasta 15 MB. Video MP4 de hasta 60 segundos y 100 MB.
+                        Foto JPG, PNG o WebP hasta 15 MB. Video MP4 de hasta 30 segundos y 100 MB.
                       </Text>
                       <Button
                         label="Enviar foto o video como prueba"
