@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { MVP_SHOW } from '@/constants/mvpCuts';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, stops, RADIUS } from '@/theme';
@@ -131,7 +131,6 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: theme.bg },
-        tabBarStyle: Platform.select({ web: { position: 'fixed' as const } }),
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
