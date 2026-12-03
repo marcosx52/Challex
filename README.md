@@ -10,7 +10,7 @@ Stack: Expo SDK 57 + Expo Router + TypeScript (las pantallas están en `app/`), 
 
 ## Qué hace falta
 
-- Node.js 22 o más nuevo, con npm.
+- Node.js 22.18 o más nuevo, con npm (los tests importan archivos `.ts` directo, y eso Node lo hace solo desde la 22.18).
 - PostgreSQL 16 o 18, con `pg_config` en el PATH. En Ubuntu, Mint o Debian:
   ```sh
   sudo apt install postgresql postgresql-server-dev-16
