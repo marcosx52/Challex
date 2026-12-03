@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StatusBar, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StatusBar, View } from 'react-native';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
+import * as Linking from 'expo-linking';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/auth/AuthContext';
 import { ReportButton } from '@/auth/ReportButton';
@@ -10,6 +11,7 @@ import { ChallengeEvidenceMedia } from '@/components/ChallengeEvidenceMedia';
 import { challengeTopics } from '@/constants/challengeTopics';
 import { useSp, useTheme, stops } from '@/theme';
 import { apiBaseUrl } from '@/constants/apiBase';
+import { canShareDuelResult, duelResultMessage } from '@/lib/duelShare';
 import {
   AvatarFrame,
   Badge,
@@ -236,7 +238,7 @@ export default function ChallengeDetailScreen() {
   const uploadEvidence = useCallback(async () => {
     setEvidenceError(null);
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images', 'videos'], allowsEditing: false, quality: 1, videoMaxDuration: 60,
+      mediaTypes: ['images', 'videos'], allowsEditing: false, quality: 1, videoMaxDuration: 30,
     });
     if (result.canceled || !result.assets[0]) return;
     const asset = result.assets[0];
@@ -848,7 +850,7 @@ export default function ChallengeDetailScreen() {
                           their camera roll, waits for the upload, and only then
                           finds out it was two minutes long. */}
                       <Text size={12} color={theme.textDim} style={{ textAlign: 'center', lineHeight: 17 }}>
-                        Foto JPG, PNG o WebP hasta 15 MB. Video MP4 de hasta 60 segundos y 100 MB.
+                        Foto JPG, PNG o WebP hasta 15 MB. Video MP4 de hasta 30 segundos y 100 MB.
                       </Text>
                       <Button
                         label="Enviar foto o video como prueba"
@@ -896,6 +898,24 @@ export default function ChallengeDetailScreen() {
                         rematchCategory: challenge.category,
                       },
                     })}
+                  />
+                )}
+                {canShareDuelResult(challenge) && (
+                  <Button
+                    label="Compartir"
+                    icon="send"
+                    variant="secondary"
+                    full
+                    onPress={() => {
+                      const message = duelResultMessage(challenge, Linking.createURL('/'));
+                      if (!message) return;
+                      // Desktop browsers have no share sheet: open WhatsApp Web with the text instead.
+                      void Share.share({ message }).catch((error: unknown) => {
+                        // Closing the share sheet rejects with AbortError: that is a choice, not a missing sheet.
+                        if (error instanceof Error && error.name === 'AbortError') return;
+                        if (Platform.OS === 'web') void Linking.openURL(`https://wa.me/?text=${encodeURIComponent(message)}`);
+                      });
+                    }}
                   />
                 )}
                 <Button

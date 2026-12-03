@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View, type ViewStyle } from 'react-native';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
+import { MVP_SHOW } from '@/constants/mvpCuts';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useShop } from '@/auth/useShop';
@@ -373,7 +374,13 @@ function FilterChip({
 /* Screen                                                               */
 /* ------------------------------------------------------------------ */
 
-export default function ShopScreen() {
+/** MVP cut: hidden, not deleted. A direct link lands on Home instead (constants/mvpCuts.ts). */
+export default function ShopScreenRoute() {
+  if (!MVP_SHOW.shop) return <Redirect href="/" />;
+  return <ShopScreen />;
+}
+
+function ShopScreen() {
   const theme = useTheme();
   const sp = useSp();
   const { shop, error, buyingId, purchase, refresh } = useShop();

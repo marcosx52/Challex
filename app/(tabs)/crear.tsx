@@ -33,7 +33,7 @@ const inspirations: {
 }[] = [
   { id: 'focus', title: 'Entregable a tiempo', description: 'Terminá tu informe antes de las 17:00. Confirmen la entrega sin mostrar el contenido ni datos confidenciales.', category: 'study', emoji: '🗂️', timing: 'daily' },
   { id: 'scene', title: 'Escena de película', description: 'Recreá una escena conocida con tres objetos que tengas en casa. Puntúan creatividad y parecido.', category: 'video', emoji: '🎬', timing: 'daily' },
-  { id: 'move', title: 'Sprint de 60 segundos', description: 'Elegí un movimiento seguro y hacé tantas repeticiones correctas como puedas en un minuto.', category: 'fitness', emoji: '💪', timing: 'immediate' },
+  { id: 'move', title: 'Sprint de 30 segundos', description: 'Elegí un movimiento seguro y hacé tantas repeticiones correctas como puedas en medio minuto.', category: 'fitness', emoji: '💪', timing: 'immediate' },
   { id: 'route', title: 'Dos puntos, un reto', description: 'Elegí dos puntos cercanos y seguros. Filmá parado antes y al llegar; durante el trayecto guardá el teléfono y respetá el tránsito.', category: 'city', emoji: '📍', timing: 'daily' },
   { id: 'invite', title: '¿Te sumás al plan?', description: 'Invitá a alguien a un evento o feria esta semana y compartí su respuesta con su permiso.', category: 'social', emoji: '🎟️', timing: 'weekly' },
   { id: 'photo', title: 'Un color, cinco fotos', description: 'Encontrá cinco tonos del mismo color por tu barrio. Gana la serie más original.', category: 'photo', emoji: '📸', timing: 'daily' },
@@ -46,7 +46,7 @@ const inspirations: {
   { id: 'teach', title: 'Enseñalo en 30 segundos', description: 'Explicá un tema que conozcas en medio minuto. La otra persona resume la idea en una frase.', category: 'trivia', emoji: '🎙️', timing: 'immediate' },
   { id: 'still-life', title: 'Foto de bodegón casero', description: 'Componé una foto con tres objetos y una sola fuente de luz. No muestres documentos ni espacios privados.', category: 'photo', emoji: '💡', timing: 'daily' },
   { id: 'invite-two', title: 'Plan con invitación', description: 'Elegí un evento público y preguntale a alguien si quiere acompañarte. Sin compras ni presión; compartí la respuesta con permiso.', category: 'social', emoji: '🎫', timing: 'weekly' },
-  { id: 'movement', title: 'Pausa activa a tu ritmo', description: 'En un lugar despejado, elegí tres movimientos cómodos y repetilos durante un minuto. Cada quien puede adaptar el reto.', category: 'habit', emoji: '🧘', timing: 'immediate' },
+  { id: 'movement', title: 'Pausa activa a tu ritmo', description: 'En un lugar despejado, elegí tres movimientos cómodos y repetilos durante 30 segundos. Cada quien puede adaptar el reto.', category: 'habit', emoji: '🧘', timing: 'immediate' },
   { id: 'soundtrack', title: 'Adiviná la película', description: 'Describí una película con tres pistas sin decir nombres propios ni contar el final. La otra persona tiene 30 segundos.', category: 'music', emoji: '🍿', timing: 'immediate' },
 ];
 
@@ -348,7 +348,7 @@ export default function CreateChallengeScreen() {
                   <TextInput
                     value={title}
                     onChangeText={setTitle}
-                    placeholder="Ej: 30 flexiones en un minuto"
+                    placeholder="Ej: 20 flexiones en 30 segundos"
                     placeholderTextColor={theme.textDim}
                     maxLength={100}
                     style={inputStyle}

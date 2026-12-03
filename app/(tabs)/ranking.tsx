@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { Redirect, router, useFocusEffect } from 'expo-router';
+import { MVP_SHOW } from '@/constants/mvpCuts';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useProgression, useLeaderboard } from '@/auth/useProgression';
 import { useAuth } from '@/auth/AuthContext';
@@ -40,7 +41,13 @@ const PODIUM = [
 /** The podium reads second, first, third from left to right. */
 const PODIUM_ORDER = [1, 0, 2];
 
-export default function RankingScreen() {
+/** MVP cut: hidden, not deleted. A direct link lands on Home instead (constants/mvpCuts.ts). */
+export default function RankingScreenRoute() {
+  if (!MVP_SHOW.globalRanking) return <Redirect href="/" />;
+  return <RankingScreen />;
+}
+
+function RankingScreen() {
   const theme = useTheme();
   const sp = useSp();
   const { user } = useAuth();
