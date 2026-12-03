@@ -66,8 +66,9 @@ function TabBar({ state, navigation }: TabBarProps) {
         style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}
       />
       <View style={styles.row}>
-        {visibleRoutes(state).map((route, index) => {
-          const focused = state.index === visibleRoutes(state).indexOf(route);
+        {visibleRoutes(state).map((route) => {
+          // Compare keys, not positions: a hidden tab in the middle shifts the filtered indices.
+          const focused = state.routes[state.index]?.key === route.key;
           const isCreate = route.name === 'crear';
 
           const onPress = () => {
