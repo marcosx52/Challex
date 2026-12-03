@@ -256,6 +256,8 @@ export default function ProfileScreen() {
 
             <View style={{ paddingHorizontal: sp(16), marginTop: sp(20), gap: sp(10) }}>
               <Button label="Encontrá tu próximo reto" icon="sword" full onPress={() => router.push('/(tabs)/retos')} />
+              {/* Friends used to be reached only from the Ranking tab, which the MVP hides. */}
+              <Button label="Ver mis amigos" icon="users" variant="secondary" full onPress={() => router.push('/amigos')} />
               {formError ? (
                 <Text size={12} color={theme.danger}>
                   {formError}
