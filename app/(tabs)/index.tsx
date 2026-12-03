@@ -1,5 +1,6 @@
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
+import { MVP_SHOW } from '@/constants/mvpCuts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { useWallet } from '@/auth/useWallet';
@@ -132,6 +133,8 @@ export default function HomeScreen() {
   }, []);
 
   useEffect(() => {
+    // The weekly global challenge is an MVP cut: no request while it is hidden.
+    if (!MVP_SHOW.weeklyChallenge) return;
     // The loader updates state only after the fetch promise settles; this rule cannot see through it.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadChallenge();
@@ -408,62 +411,64 @@ export default function HomeScreen() {
           )}
         </View>
 
-        {/* Featured challenge */}
-        <View style={{ marginTop: sp(20) }}>
-          <SectionHeader title="Reto del día" subtitle="Recomendación de Challex" />
-          {loading ? (
-            <Card>
-              <View style={{ minHeight: 120, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-                <ActivityIndicator color={theme.primary} />
-                <Text size={13} color={theme.textMuted}>
-                  Cargando reto…
-                </Text>
-              </View>
-            </Card>
-          ) : failed ? (
-            <Card>
-              <Text size={13} color={theme.textMuted}>
-                No pudimos cargar el reto semanal.
-              </Text>
-              <Button label="Reintentar" size="sm" variant="ghost" onPress={loadChallenge} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
-            </Card>
-          ) : challenge && featured ? (
-            <Pressable onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: challenge.id } })}>
-              <Card variant="hot" padded={false} style={{ overflow: 'hidden' }}>
-                <LinearGradient
-                  colors={[featured.color + '44', 'transparent']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}
-                />
-                <View style={{ padding: sp(18), minHeight: 220, justifyContent: 'flex-end' }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: sp(12) }}>
-                    <CategoryTag label={featured.label} color={featured.color} />
-                    <Badge label={`${formatTimeLeft(challenge.endsAt, now)}`} icon="clock" />
-                  </View>
-                  <Text display weight="900" size={22} style={{ lineHeight: 23 }}>
-                    {challenge.title}
+        {/* Featured challenge: the weekly global reto, hidden in the MVP (constants/mvpCuts.ts). */}
+        {MVP_SHOW.weeklyChallenge && (
+          <View style={{ marginTop: sp(20) }}>
+            <SectionHeader title="Reto del día" subtitle="Recomendación de Challex" />
+            {loading ? (
+              <Card>
+                <View style={{ minHeight: 120, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+                  <ActivityIndicator color={theme.primary} />
+                  <Text size={13} color={theme.textMuted}>
+                    Cargando reto…
                   </Text>
-                  <Text size={13} color={theme.textMuted} style={{ marginTop: 8, lineHeight: 19 }}>
-                    {challenge.description}
-                  </Text>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: sp(16) }}>
-                    <Text display uppercase weight="700" size={10} color={theme.textMuted} tracking={0.06}>
-                      Completarlo suma
-                    </Text>
-                    <StarsValue value={challenge.rewardStars} size={16} />
-                  </View>
                 </View>
               </Card>
-            </Pressable>
-          ) : (
-            <Card>
-              <Text size={13} color={theme.textMuted}>
-                Todavía no hay un reto semanal activo.
-              </Text>
-            </Card>
-          )}
-        </View>
+            ) : failed ? (
+              <Card>
+                <Text size={13} color={theme.textMuted}>
+                  No pudimos cargar el reto semanal.
+                </Text>
+                <Button label="Reintentar" size="sm" variant="ghost" onPress={loadChallenge} style={{ marginTop: 12, alignSelf: 'flex-start' }} />
+              </Card>
+            ) : challenge && featured ? (
+              <Pressable onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: challenge.id } })}>
+                <Card variant="hot" padded={false} style={{ overflow: 'hidden' }}>
+                  <LinearGradient
+                    colors={[featured.color + '44', 'transparent']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}
+                  />
+                  <View style={{ padding: sp(18), minHeight: 220, justifyContent: 'flex-end' }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: sp(12) }}>
+                      <CategoryTag label={featured.label} color={featured.color} />
+                      <Badge label={`${formatTimeLeft(challenge.endsAt, now)}`} icon="clock" />
+                    </View>
+                    <Text display weight="900" size={22} style={{ lineHeight: 23 }}>
+                      {challenge.title}
+                    </Text>
+                    <Text size={13} color={theme.textMuted} style={{ marginTop: 8, lineHeight: 19 }}>
+                      {challenge.description}
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: sp(16) }}>
+                      <Text display uppercase weight="700" size={10} color={theme.textMuted} tracking={0.06}>
+                        Completarlo suma
+                      </Text>
+                      <StarsValue value={challenge.rewardStars} size={16} />
+                    </View>
+                  </View>
+                </Card>
+              </Pressable>
+            ) : (
+              <Card>
+                <Text size={13} color={theme.textMuted}>
+                  Todavía no hay un reto semanal activo.
+                </Text>
+              </Card>
+            )}
+          </View>
+        )}
 
         {/* Categories — the shipped catalog is still the 8 topics in the database */}
         <View style={{ marginTop: sp(20) }}>

@@ -1,4 +1,5 @@
 import { Tabs } from 'expo-router';
+import { MVP_SHOW } from '@/constants/mvpCuts';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,9 +38,10 @@ const TAB_LABEL: Record<string, string> = {
 
 /**
  * The group is the product, so Grupos takes the second slot. The open Arena
- * stays reachable by route but holds no slot in the bar for now.
+ * stays reachable by route but holds no slot in the bar for now. The global
+ * Ranking is an MVP cut: hidden, not deleted (see constants/mvpCuts.ts).
  */
-const HIDDEN_TABS = new Set(['retos']);
+const HIDDEN_TABS = new Set(['retos', ...(MVP_SHOW.globalRanking ? [] : ['ranking'])]);
 
 /** A custom tab bar still receives hidden screens; without this they take a slot. */
 function visibleRoutes(state: TabBarProps['state']) {
@@ -134,7 +136,7 @@ export default function TabLayout() {
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="squads" options={{ title: 'Grupos' }} />
       <Tabs.Screen name="crear" options={{ title: 'Crear' }} />
-      <Tabs.Screen name="ranking" options={{ title: 'Ranking' }} />
+      <Tabs.Screen name="ranking" options={{ title: 'Ranking', ...(MVP_SHOW.globalRanking ? {} : { href: null }) }} />
       <Tabs.Screen name="perfil" options={{ title: 'Yo' }} />
       {/* Reachable from Home and Perfil, but no longer a tab in the new IA. */}
       <Tabs.Screen name="retos" options={{ title: 'Retos abiertos', href: null }} />
