@@ -5,6 +5,13 @@ import { join, resolve } from 'node:path';
 
 const IMAGE_LIMIT = 15 * 1024 * 1024;
 const VIDEO_LIMIT = 100 * 1024 * 1024;
+/** MVP: la prueba en video dura hasta 30 segundos. */
+export const VIDEO_MAX_DURATION_MS = 30_000;
+/**
+ * Un video grabado con tope de 30 s suele salir de 30,02 a 30,1 s por cómo
+ * cierra el contenedor MP4. Medio segundo de margen evita rechazar esos.
+ */
+const VIDEO_DURATION_GRACE_MS = 500;
 
 export function parseMp4DurationMs(buffer) {
   function boxAt(offset, limit) {
@@ -78,7 +85,7 @@ export function inspectEvidenceMedia(buffer, requestedType) {
     if (buffer.length > VIDEO_LIMIT) return { error: 'El video supera el límite de 100 MB.' };
     const durationMs = parseMp4DurationMs(buffer);
     if (durationMs === null) return { error: 'No pudimos verificar la duración del video MP4.' };
-    if (durationMs > 60_000) return { error: 'El video no puede durar más de 60 segundos.' };
+    if (durationMs > VIDEO_MAX_DURATION_MS + VIDEO_DURATION_GRACE_MS) return { error: 'El video no puede durar más de 30 segundos. Recortalo y volvé a subirlo.' };
     return { mediaType: requestedType, extension: '.mp4', durationMs: Math.max(1, Math.ceil(durationMs)) };
   }
   return { error: 'Usá una imagen JPEG, PNG, WebP o un video MP4.' };
