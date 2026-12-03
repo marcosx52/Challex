@@ -910,7 +910,9 @@ export default function ChallengeDetailScreen() {
                       const message = duelResultMessage(challenge, Linking.createURL('/'));
                       if (!message) return;
                       // Desktop browsers have no share sheet: open WhatsApp Web with the text instead.
-                      void Share.share({ message }).catch(() => {
+                      void Share.share({ message }).catch((error: unknown) => {
+                        // Closing the share sheet rejects with AbortError: that is a choice, not a missing sheet.
+                        if (error instanceof Error && error.name === 'AbortError') return;
                         if (Platform.OS === 'web') void Linking.openURL(`https://wa.me/?text=${encodeURIComponent(message)}`);
                       });
                     }}

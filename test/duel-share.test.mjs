@@ -18,7 +18,7 @@ test('a won group duel shares the winner, the reto, the group and the link', () 
   assert.equal(canShareDuelResult(duel), true);
   assert.equal(
     duelResultMessage(duel, LINK),
-    '🏆 Lucía ganó el duelo "30 flexiones en 30 segundos" en Los del fulbo. El grupo votó y no hubo vuelta.\n\n'
+    '🏆 Lucía ganó el duelo "30 flexiones en 30 segundos" en Los del fulbo.\n\n'
       + 'Armá tu grupo y retá a tus amigos en Challex: https://challex.app/',
   );
 });
@@ -35,15 +35,18 @@ test('a tied group duel shares the shared trophy, never a draw by luck', () => {
   assert.doesNotMatch(message, /sorteo|apuesta|pozo/i);
 });
 
-test('the winner falls back to a neutral line when the name is unknown', () => {
-  const duel = { ...base, status: 'settled', winnerUserId: 'someone-else' };
-  assert.match(duelResultMessage(duel, LINK), /^🏆 Ya hay ganador del duelo/);
+test('the jury, who is not told the winner, can still share a neutral line', () => {
+  // The API sends winnerUserId only to the two players.
+  const duel = { ...base, status: 'settled', winnerUserId: null };
+  assert.equal(canShareDuelResult(duel), true);
+  assert.match(duelResultMessage(duel, LINK), /^🏆 Terminó el duelo "30 flexiones en 30 segundos" en Los del fulbo y ya hay ganador\./);
 });
 
 test('nothing to share without a result or outside a group', () => {
   assert.equal(canShareDuelResult({ ...base, status: 'matched' }), false);
   assert.equal(canShareDuelResult({ ...base, status: 'refunded', tied: false }), false);
   assert.equal(canShareDuelResult({ ...base, status: 'settled', winnerUserId: 'u1', groupId: null }), false);
+  assert.equal(canShareDuelResult({ ...base, status: 'cancelled' }), false);
   assert.equal(duelResultMessage({ ...base, status: 'refunded', tied: false }, LINK), null);
   assert.equal(duelResultMessage({ ...base, status: 'matched' }, LINK), null);
 });

@@ -17,10 +17,14 @@ export type DuelShareInput = {
   winnerUserId?: string | null;
 };
 
-/** Only a group duel with a real result can be shared: a winner, or a tie. */
+/**
+ * Only a group duel with a real result can be shared: a winner, or a tie.
+ * A settled duel always has a winner, even when the API does not say who to
+ * this viewer (it only tells the two players), so the jury can share it too.
+ */
 export function canShareDuelResult(duel: DuelShareInput & { groupId?: string | null }) {
   if (!duel.groupId) return false;
-  if (duel.status === 'settled') return Boolean(duel.winnerUserId);
+  if (duel.status === 'settled') return true;
   return duel.status === 'refunded' && Boolean(duel.tied);
 }
 
@@ -36,12 +40,13 @@ export function duelResultMessage(duel: DuelShareInput, appLink: string): string
   const group = duel.groupName ? ` en ${duel.groupName}` : '';
   const invite = `Armá tu grupo y retá a tus amigos en Challex: ${appLink}`;
 
-  if (duel.status === 'settled' && duel.winnerUserId) {
+  if (duel.status === 'settled') {
+    // No claim about the vote: a duel is also won when the rival never uploaded a proof.
     const winner = nameOf(duel, duel.winnerUserId);
     const headline = winner
       ? `🏆 ${winner} ganó el duelo ${reto}${group}.`
-      : `🏆 Ya hay ganador del duelo ${reto}${group}.`;
-    return `${headline} El grupo votó y no hubo vuelta.\n\n${invite}`;
+      : `🏆 Terminó el duelo ${reto}${group} y ya hay ganador.`;
+    return `${headline}\n\n${invite}`;
   }
 
   if (duel.status === 'refunded' && duel.tied) {
