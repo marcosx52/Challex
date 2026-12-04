@@ -10,6 +10,7 @@ const fixtures = ['proof-a', 'proof-b', 'proof-c', 'voter-a', 'voter-b'].map((ro
   email: `t013-${runId}-${role}@integration.test`,
   displayName: `T013 ${role}`,
   password: 'test-only-password-2026',
+  adultConfirmed: true,
 }));
 let server;
 let baseUrl;

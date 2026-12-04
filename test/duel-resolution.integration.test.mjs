@@ -26,6 +26,7 @@ const TIE = 20;
 const fixtures = ['ana', 'beto', 'cora', ' Outsider'].map((role) => ({
   email: `t020-${role.trim().toLowerCase()}@integration.test`,
   displayName: `T020 ${role.trim()}`,
+  adultConfirmed: true,
   password: 'test-only-password-2026',
 }));
 

@@ -16,7 +16,7 @@ before(async () => {
   baseUrl = `http://127.0.0.1:${server.address().port}`;
   const response = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ displayName: 'Wallet Test', email: `wallet-${randomUUID()}@integration.test`, password: 'test-only-password-2026' }),
+    body: JSON.stringify({ displayName: 'Wallet Test', email: `wallet-${randomUUID()}@integration.test`, password: 'test-only-password-2026', adultConfirmed: true }),
   });
   assert.equal(response.status, 201);
   session = await response.json();

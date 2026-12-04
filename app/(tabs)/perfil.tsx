@@ -47,15 +47,22 @@ export default function ProfileScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
+  const [adultConfirmed, setAdultConfirmed] = useState(false);
+  const [adultError, setAdultError] = useState<string | null>(null);
 
   async function submit() {
     setFormError(null);
+    setAdultError(null);
+    if (isRegistering && !adultConfirmed) {
+      setAdultError('Challex es solo para mayores de 18.');
+      return;
+    }
     if (isRegistering && password !== confirmPassword) {
       setFormError('Las contraseñas no coinciden.');
       return;
     }
     try {
-      if (isRegistering) await register({ displayName, email, password });
+      if (isRegistering) await register({ displayName, email, password, adultConfirmed });
       else await login({ email, password });
       setPassword('');
       setConfirmPassword('');
@@ -357,6 +364,39 @@ export default function ProfileScreen() {
                       />
                     </View>
                   ) : null}
+                  {isRegistering ? (
+                    <View style={{ gap: 6 }}>
+                      <Pressable
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: adultConfirmed }}
+                        accessibilityLabel="Tengo 18 años o más"
+                        onPress={() => {
+                          setAdultConfirmed(!adultConfirmed);
+                          setAdultError(null);
+                        }}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}
+                      >
+                        <View
+                          style={{
+                            width: 22,
+                            height: 22,
+                            borderRadius: 6,
+                            borderWidth: 2,
+                            borderColor: adultConfirmed ? theme.primary : theme.textDim,
+                            backgroundColor: adultConfirmed ? theme.primary : 'transparent',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          {adultConfirmed ? <Text size={14} weight="800" color={theme.bg}>✓</Text> : null}
+                        </View>
+                        <Text size={14} color={theme.text}>Tengo 18 años o más</Text>
+                      </Pressable>
+                      {adultError ? (
+                        <Text size={12} color={theme.danger}>{adultError}</Text>
+                      ) : null}
+                    </View>
+                  ) : null}
                 </View>
               ) : (
                 <View style={{ gap: sp(14), marginBottom: sp(16) }}>
@@ -414,6 +454,8 @@ export default function ProfileScreen() {
                   onPress={() => {
                     setIsRegistering(!isRegistering);
                     setFormError(null);
+                    setAdultConfirmed(false);
+                    setAdultError(null);
                   }}
                 >
                   <Text display weight="800" size={12} color={theme.primary}>

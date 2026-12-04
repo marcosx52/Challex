@@ -10,11 +10,13 @@ const fixture = {
   email: 't008-stake-refunds@integration.test',
   displayName: 'T008 Stake Refunds',
   password: 'test-only-password-2026',
+  adultConfirmed: true,
 };
 const opponentFixture = {
   email: 't008-stake-refunds-opponent@integration.test',
   displayName: 'T008 Stake Refund Opponent',
   password: 'test-only-password-2026',
+  adultConfirmed: true,
 };
 let server;
 let baseUrl;

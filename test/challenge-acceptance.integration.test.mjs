@@ -7,6 +7,7 @@ const runId = randomUUID().slice(0, 8);
 const fixtures = ['creator', 'opponent-a', 'opponent-b'].map((role) => ({
   email: `t009-${role}@integration.test`,
   displayName: `T009 ${role}`,
+  adultConfirmed: true,
   password: 'test-only-password-2026',
 }));
 let server;

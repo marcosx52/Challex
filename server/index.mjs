@@ -246,6 +246,11 @@ app.post('/api/auth/register', limitAuthAttempts, async (request, response) => {
     response.status(400).json({ error: 'La contraseña debe tener entre 8 y 128 caracteres.' });
     return;
   }
+  // Last on purpose: the other checks keep their own messages; only a strict boolean true passes.
+  if (request.body?.adultConfirmed !== true) {
+    response.status(400).json({ error: 'Challex es solo para mayores de 18.' });
+    return;
+  }
 
   const salt = randomBytes(16).toString('hex');
   const passwordHash = await hashPassword(password, Buffer.from(salt, 'hex'));
@@ -253,8 +258,8 @@ app.post('/api/auth/register', limitAuthAttempts, async (request, response) => {
   try {
     await client.query('BEGIN');
     const { rows } = await client.query(`
-      INSERT INTO users (email, display_name, password_hash, password_salt, stars_balance)
-      VALUES ($1, $2, $3, $4, 500)
+      INSERT INTO users (email, display_name, password_hash, password_salt, stars_balance, adult_confirmed_at)
+      VALUES ($1, $2, $3, $4, 500, now())
       RETURNING id, email, display_name, stars_balance, created_at
     `, [email, displayName, passwordHash, salt]);
     const user = rows[0];

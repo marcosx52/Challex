@@ -51,7 +51,7 @@ async function signUp(displayName) {
   const response = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ displayName, email, password: 'test-only-password-2026' }),
+    body: JSON.stringify({ displayName, email, password: 'test-only-password-2026', adultConfirmed: true }),
   });
   assert.equal(response.status, 201);
   const session = await response.json();
