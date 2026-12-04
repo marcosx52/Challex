@@ -359,8 +359,15 @@ export default function ChallengeDetailScreen() {
       // The patch above is only what /accept returns. The rival's name and the
       // clock that opens the upload button were stale until a reload: the screen
       // said "Rival" and hid "Enviar prueba" right after accepting.
+      // A failed refetch keeps the patched challenge: the accept already happened.
       setCurrentTime(new Date().getTime());
-      await Promise.all([loadChallenge(), refreshWallet()]);
+      const [fresh] = await Promise.all([
+        apiFetch(`/api/challenges/${encodeURIComponent(id)}`)
+          .then((reply) => (reply.ok ? reply.json() as Promise<Challenge> : null))
+          .catch(() => null),
+        refreshWallet(),
+      ]);
+      if (fresh) setChallenge(fresh);
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : 'No se pudo aceptar el reto.');
     } finally {

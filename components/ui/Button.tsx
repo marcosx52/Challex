@@ -95,6 +95,7 @@ export function Button({
       // row with its own padding and fill) around children that already carry
       // it, so a disabled full-width button drew as a short pill on a wide slab.
       <View
+        accessible
         accessibilityRole="button"
         accessibilityState={{ disabled: true, busy: Boolean(loading) }}
         style={[{ opacity: 0.45 }, style]}
