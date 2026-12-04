@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import { app, pool } from '../server/index.mjs';
+// Pin the database before importing the server, exactly as the other API tests do.
+import { getTestDatabaseUrl } from '../scripts/test-db-config.mjs';
+
+process.env.DATABASE_URL = getTestDatabaseUrl();
+
+const { app, pool } = await import('../server/index.mjs');
 
 const MESSAGE = 'Challex es solo para mayores de 18.';
 const PASSWORD = 'test-only-password-2026';
