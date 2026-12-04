@@ -91,7 +91,16 @@ export function Button({
 
   const shell = (children: React.ReactNode) =>
     isDisabled ? (
-      <View style={[body, solidStyle(variant, theme), { opacity: 0.45 }, style]}>{children}</View>
+      // Same single wrapper as the enabled path. This used to repeat `body` (a
+      // row with its own padding and fill) around children that already carry
+      // it, so a disabled full-width button drew as a short pill on a wide slab.
+      <View
+        accessibilityRole="button"
+        accessibilityState={{ disabled: true, busy: Boolean(loading) }}
+        style={[{ opacity: 0.45 }, style]}
+      >
+        {children}
+      </View>
     ) : (
       <Pressable onPress={onPress} style={({ pressed }) => [pressed && { opacity: 0.85 }, style]}>
         {children}
