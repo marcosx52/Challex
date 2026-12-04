@@ -4,6 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/auth/AuthContext';
 import { useMyGroups } from '@/auth/useGroups';
 import { challengeTopics } from '@/constants/challengeTopics';
+import { endSentence } from '@/lib/sentence';
 import { useSp, useTheme, RADIUS, TYPE } from '@/theme';
 import {
   AvatarFrame,
@@ -436,7 +437,7 @@ export default function CreateChallengeScreen() {
                     <Text size={11} color={theme.textMuted} style={{ lineHeight: 16 }}>
                       {timingPreview.evidenceStartsAt
                         ? `Empieza ${formatLocalDate(timingPreview.evidenceStartsAt, creatorTimezone)} y se aceptan participantes hasta ese momento.`
-                        : `${timingPreview.duration}. Si nadie acepta, el reto cierra ${formatLocalDate(timingPreview.acceptanceExpiresAt, creatorTimezone)}.`}
+                        : endSentence(`${timingPreview.duration}. Si nadie acepta, el reto cierra ${formatLocalDate(timingPreview.acceptanceExpiresAt, creatorTimezone)}`)}
                     </Text>
                     <Text size={11} color={theme.textDim}>
                       Zona horaria: {creatorTimezone}.

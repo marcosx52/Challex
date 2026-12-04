@@ -12,6 +12,7 @@ import { challengeTopics } from '@/constants/challengeTopics';
 import { useSp, useTheme, stops } from '@/theme';
 import { apiBaseUrl } from '@/constants/apiBase';
 import { canShareDuelResult, duelResultMessage } from '@/lib/duelShare';
+import { endSentence } from '@/lib/sentence';
 import {
   AvatarFrame,
   Badge,
@@ -745,7 +746,7 @@ export default function ChallengeDetailScreen() {
               <Card variant="soft" style={{ gap: sp(6) }}>
                 <Text display uppercase weight="800" size={12} color={theme.success}>Reto aceptado</Text>
                 <Text size={13} color={theme.textMuted} style={{ lineHeight: 19 }}>
-                  El duelo empieza {formatDate(challenge.startsAt, challenge.creatorTimezone)}.
+                  {endSentence(`El duelo empieza ${formatDate(challenge.startsAt, challenge.creatorTimezone)}`)}
                 </Text>
               </Card>
             )}
@@ -753,7 +754,7 @@ export default function ChallengeDetailScreen() {
               <Card style={{ gap: sp(10) }}>
                 <Text display uppercase weight="800" size={12} color={theme.primary}>Duelo en curso</Text>
                 <Text size={13} color={theme.textMuted} style={{ lineHeight: 19 }}>
-                  El reto cierra {formatDate(challenge.endsAt, challenge.creatorTimezone)}. La prueba y votación se completan desde sus acciones autorizadas.
+                  {endSentence(`El reto cierra ${formatDate(challenge.endsAt, challenge.creatorTimezone)}`)} La prueba y votación se completan desde sus acciones autorizadas.
                 </Text>
                 {user && (user.id === challenge.creatorId || user.id === challenge.acceptedBy)
                   && currentTime >= new Date(challenge.endsAt).getTime() + 24 * 60 * 60 * 1000 && (
@@ -775,7 +776,7 @@ export default function ChallengeDetailScreen() {
                   <Text display uppercase weight="800" size={12} color={theme.primary}>Pruebas y votación</Text>
                   <Text size={13} color={theme.textMuted} style={{ lineHeight: 19 }}>
                     {currentTime < new Date(challenge.endsAt).getTime()
-                      ? `Podés enviar una prueba hasta ${formatDate(challenge.endsAt, challenge.creatorTimezone)}.`
+                      ? endSentence(`Podés enviar una prueba hasta ${formatDate(challenge.endsAt, challenge.creatorTimezone)}`)
                       : challenge.groupId
                         ? `Vota todo ${challenge.groupName ?? 'el grupo'}, cada uno las pruebas que no son suyas. La votación cierra 24 horas después del reto.`
                         : 'Las pruebas se pueden consultar y votar durante 24 horas después del cierre.'}
