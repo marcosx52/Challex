@@ -1325,7 +1325,8 @@ app.post('/api/challenges', requireAuth, async (request, response) => {
   // One line of plain text: no control characters or line breaks (Postgres
   // refuses \u0000 and would answer 500), no direction overrides that could
   // disguise the shared message, and no broken surrogate pairs.
-  if (stakeText && (/[\p{Cc}\u202A-\u202E\u2066-\u2069]/u.test(stakeText) || !stakeText.isWellFormed())) {
+  // (Broken pairs are matched by hand: String#isWellFormed needs Node 20+.)
+  if (stakeText && /[\p{Cc}\p{Zl}\p{Zp}\u202A-\u202E\u2066-\u2069]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(stakeText)) {
     response.status(400).json({ error: 'El premio tiene que ser una sola línea de texto común.' });
     return;
   }

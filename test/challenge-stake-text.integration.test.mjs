@@ -129,7 +129,7 @@ test('a stake that is not text is rejected', async () => {
 });
 
 test('a stake is one line of plain text: control characters, line breaks and direction overrides are refused', async () => {
-  for (const stakeText of ['helados\u0000', 'el que pierde\npaga', 'paga \u202Eselodaleh', 'roto \uD83D']) {
+  for (const stakeText of ['helados\u0000', 'el que pierde\npaga', 'línea\u2028otra', 'paga \u202Eselodaleh', 'roto \uD83D']) {
     const response = await publish({ groupId: group.id, stakeText });
     assert.equal(response.status, 400, JSON.stringify(stakeText));
     assert.equal((await response.json()).error, 'El premio tiene que ser una sola línea de texto común.');
