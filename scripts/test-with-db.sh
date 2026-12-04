@@ -13,4 +13,11 @@ export TEST_DATABASE_URL="${TEST_DATABASE_URL:-}"
 export DATABASE_URL="$TEST_DATABASE_URL"
 bash "$SCRIPT_DIR/db-test-prepare.sh"
 bash "$SCRIPT_DIR/db-test-migrate.sh"
-exec node --test "$SCRIPT_DIR/../test"/*.test.mjs
+# Test files share challex_test. Run in parallel, their cleanups (which disable
+# the ledger triggers, an ACCESS EXCLUSIVE lock) deadlocked other files, and
+# some files delete fixtures that match another file's names. One file at a
+# time keeps each file's setup and cleanup isolated. A clone per file was
+# tried and is slower on a spinning disk (cloning ~27 databases).
+# --test-force-exit: a file whose `after` throws before pool.end() no longer
+# leaves the whole suite hanging.
+exec node --test --test-concurrency=1 --test-force-exit "$SCRIPT_DIR/../test"/*.test.mjs
