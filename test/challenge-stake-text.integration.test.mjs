@@ -15,6 +15,10 @@ let baseUrl;
 const created = [];
 let owner;
 let group;
+// Any key the database accepts today. The seeded weekly challenge keeps a valid
+// one through every migration, so this works before and after the three
+// categories (#17) without naming a key.
+let category;
 
 async function signUp(label) {
   const response = await fetch(`${baseUrl}/api/auth/register`, {
@@ -45,7 +49,7 @@ function publish(details = {}) {
   return call(owner, 'POST', '/api/challenges', {
     title: `Reto con premio ${randomUUID().slice(0, 6)}`,
     description: 'Un reto para probar el premio simbólico.',
-    category: 'fitness',
+    category,
     timingPreset: 'immediate',
     creatorTimezone: 'America/Argentina/Buenos_Aires',
     ...details,
@@ -59,7 +63,9 @@ async function detailOf(id) {
 }
 
 before(async () => {
-  await pool.query('SELECT 1');
+  ({ rows: [{ category }] } = await pool.query(
+    "SELECT category FROM challenges WHERE slug = 'weekly-30-pushups-60-seconds'",
+  ));
   server = await new Promise((resolve, reject) => {
     const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
     listener.once('error', reject);
