@@ -22,7 +22,6 @@ import {
   Eyebrow,
   GradientCard,
   Icon,
-  StarCoin,
   StarsValue,
   Text,
   TopBar,
@@ -557,10 +556,8 @@ export default function ChallengeDetailScreen() {
             >
               <Eyebrow color={theme.gold}>{starsEyebrow(challenge)}</Eyebrow>
               {starsAmount(challenge) > 0
-                ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <StarCoin size={30} glow />
-                  <StarsValue value={starsAmount(challenge)} size={32} color={theme.gold} />
-                </View>
+                // StarsValue already draws its own coin; a second one sat beside it.
+                ? <StarsValue value={starsAmount(challenge)} size={32} color={theme.gold} glow />
                 : <Text display uppercase weight="700" size={14} color={theme.textMuted}>
                   {challenge.status === 'settled' || challenge.status === 'refunded' ? 'Esta vez no sumaste' : 'Se juega por la gloria'}
                 </Text>}
