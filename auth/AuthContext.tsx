@@ -59,7 +59,7 @@ type AuthContextValue = {
   restoring: boolean;
   busy: boolean;
   sessionError: string | null;
-  register: (data: { displayName: string; email: string; password: string }) => Promise<void>;
+  register: (data: { displayName: string; email: string; password: string; adultConfirmed: boolean }) => Promise<void>;
   login: (data: { email: string; password: string }) => Promise<void>;
   logout: () => Promise<void>;
   apiFetch: (path: string, init?: AuthRequestInit) => Promise<Response>;
@@ -99,7 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => { mounted = false; };
   }, []);
 
-  const authenticate = useCallback(async (path: string, body: Record<string, string>) => {
+  const authenticate = useCallback(async (path: string, body: Record<string, string | boolean>) => {
     setBusy(true);
     setSessionError(null);
     try {
@@ -117,7 +117,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const register = useCallback((data: { displayName: string; email: string; password: string }) =>
+  const register = useCallback((data: { displayName: string; email: string; password: string; adultConfirmed: boolean }) =>
     authenticate('register', data), [authenticate]);
 
   const login = useCallback((data: { email: string; password: string }) =>
