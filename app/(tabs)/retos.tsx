@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 import { challengeTopics } from '@/constants/challengeTopics';
+import { normalizeCategoryKey } from '@/constants/challengeCategories';
 import { useSp, useTheme } from '@/theme';
 import {
   Button,
@@ -51,7 +52,7 @@ export default function ArenaScreen() {
   const sp = useSp();
   const routeParams = useLocalSearchParams<{ category?: string | string[] }>();
   const requestedCategory = Array.isArray(routeParams.category) ? routeParams.category[0] : routeParams.category;
-  const selectedCategory = categories.find((item) => item.id === requestedCategory)?.id ?? 'all';
+  const selectedCategory = categories.find((item) => item.id === normalizeCategoryKey(requestedCategory))?.id ?? 'all';
   const filterScrollRef = useRef<ScrollView>(null);
 
   const [challenges, setChallenges] = useState<Challenge[]>([]);

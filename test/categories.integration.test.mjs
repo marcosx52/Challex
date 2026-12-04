@@ -61,6 +61,11 @@ test('the migration moves a challenge of each of the 14 old keys to the table ca
     await client.query('BEGIN');
     // Put the schema back in its pre-0027 state, inside this rolled-back transaction.
     await client.query('ALTER TABLE challenges DROP CONSTRAINT challenges_category_check');
+    await client.query(`
+      ALTER TABLE challenges ADD CONSTRAINT challenges_category_check CHECK (category IN (
+        'fitness', 'running', 'dance', 'photo', 'video', 'music', 'art',
+        'cook', 'gaming', 'habit', 'study', 'social', 'city', 'trivia'))
+    `);
     const ids = {};
     for (const oldKey of Object.keys(LEGACY_CATEGORY_MAP)) {
       const { rows } = await client.query(`
@@ -129,4 +134,5 @@ test('GET /api/challenges filters by category and maps old keys forward', async 
   assert.ok((await list('?category=fitness')).every((item) => item.category === 'cuerpo'));
   const bad = await fetch(`${baseUrl}/api/challenges?category=nada`);
   assert.equal(bad.status, 400);
+  assert.equal((await bad.json()).error, 'Elegí Cuerpo, Ingenio o Bardo.');
 });
