@@ -86,6 +86,15 @@ test('the migration moves a challenge of each of the 14 old keys to the table ca
       "SELECT count(*)::int AS n FROM challenges WHERE category NOT IN ('cuerpo', 'ingenio', 'bardo')",
     );
     assert.equal(left[0].n, 0);
+    // The file must leave the tightened check behind, not the relaxed one.
+    for (const key of ['fitness', 'trivia']) {
+      await client.query('SAVEPOINT old_key');
+      await assert.rejects(
+        client.query('UPDATE challenges SET category = $1 WHERE id = $2', [key, ids.fitness]),
+        { code: '23514', constraint: 'challenges_category_check' },
+      );
+      await client.query('ROLLBACK TO SAVEPOINT old_key');
+    }
   } finally {
     await client.query('ROLLBACK');
     client.release();

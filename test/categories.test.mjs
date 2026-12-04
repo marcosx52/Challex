@@ -36,3 +36,13 @@ test('the SQL migration encodes the same table as the JS map', () => {
     assert.match(sql.match(update)?.[1] ?? '', new RegExp(`'${oldKey}'`), `${oldKey} -> ${newKey}`);
   }
 });
+
+test('the app shows exactly Cuerpo, Ingenio and Bardo, and maps old keys like the server', async () => {
+  const app = await import('../constants/challengeCategories.ts');
+  assert.deepEqual(app.CHALLENGE_CATEGORIES.map((category) => category.key), CATEGORIES);
+  assert.deepEqual(app.CHALLENGE_CATEGORIES.map((category) => category.name), ['Cuerpo', 'Ingenio', 'Bardo']);
+  assert.deepEqual({ ...app.LEGACY_CATEGORY_MAP }, { ...LEGACY_CATEGORY_MAP });
+  for (const key of [...OLD_KEYS, ...CATEGORIES, 'nope']) {
+    assert.equal(app.normalizeCategoryKey(key), normalizeCategory(key), key);
+  }
+});
