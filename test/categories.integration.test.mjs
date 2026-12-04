@@ -59,10 +59,10 @@ test('the migration moves a challenge of each of the 14 old keys to the table ca
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    // Put the schema back in its pre-0027 state, inside this rolled-back transaction.
+    // Put the schema back in a pre-0027 state (rows from the test above stay legal), inside this rolled-back transaction.
     await client.query('ALTER TABLE challenges DROP CONSTRAINT challenges_category_check');
     await client.query(`
-      ALTER TABLE challenges ADD CONSTRAINT challenges_category_check CHECK (category IN (
+      ALTER TABLE challenges ADD CONSTRAINT challenges_category_check CHECK (category IN ('cuerpo', 'ingenio', 'bardo',
         'fitness', 'running', 'dance', 'photo', 'video', 'music', 'art',
         'cook', 'gaming', 'habit', 'study', 'social', 'city', 'trivia'))
     `);
