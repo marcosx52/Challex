@@ -72,7 +72,7 @@ async function groupDuel() {
   const published = await call(ana, 'POST', '/api/challenges', {
     title: `Duelo de grupo ${randomUUID().slice(0, 6)}`,
     description: 'Lo vota el grupo.',
-    category: 'fitness',
+    category: 'cuerpo',
     timingPreset: 'immediate',
     creatorTimezone: 'America/Argentina/Buenos_Aires',
     groupId: group.id,

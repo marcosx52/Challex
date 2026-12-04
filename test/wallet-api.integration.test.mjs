@@ -49,7 +49,7 @@ test('wallet API returns ledger-derived available/reserved amounts and bounded t
     method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       title: `Wallet test ${randomUUID().slice(0, 6)}`, description: 'Verificación de movimientos reales.',
-      category: 'fitness', timingPreset: 'immediate', creatorTimezone: 'America/Argentina/Buenos_Aires',
+      category: 'cuerpo', timingPreset: 'immediate', creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),
   });
   assert.equal(published.status, 201);

@@ -35,7 +35,7 @@ async function publish(owner) {
     body: JSON.stringify({
       title: `T012-${runId}-${randomUUID().slice(0, 5)}`,
       description: 'Reto de integración para liquidar una apuesta una sola vez.',
-      category: 'fitness', timingPreset: 'immediate',
+      category: 'cuerpo', timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),
   });

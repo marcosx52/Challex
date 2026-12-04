@@ -220,7 +220,7 @@ test('publishing a duel reserves nothing, so the whole balance stays spendable',
     body: JSON.stringify({
       title: `Shop duel ${randomUUID().slice(0, 6)}`,
       description: 'Un duelo que no reserva Stars.',
-      category: 'fitness',
+      category: 'cuerpo',
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),

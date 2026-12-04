@@ -108,7 +108,7 @@ async function publish(token, details = {}) {
     body: JSON.stringify({
       title: `T007-${runId}-challenge-${randomUUID().slice(0, 8)}`,
       description: 'Reto de integración para publicar un duelo.',
-      category: 'fitness',
+      category: 'cuerpo',
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
       ...details,
@@ -160,7 +160,7 @@ test('publishing a duel takes no stake, enforces timing, and rolls back DB failu
     pool.query(`
       INSERT INTO challenges (slug, title, description, category, visibility, reward_stars,
         starts_at, ends_at, created_by, stake_stars, timing_preset, creator_timezone, acceptance_expires_at)
-      VALUES ($1, 'T007 staked', 'Un duelo con apuesta directa.', 'fitness', 'open', 0,
+      VALUES ($1, 'T007 staked', 'Un duelo con apuesta directa.', 'cuerpo', 'open', 0,
         now(), now() + interval '1 day', $2, 50, 'immediate', 'UTC', now() + interval '1 day')
     `, [`community-t007-${runId}`, creator.user.id]),
     (error) => error.code === '23514',

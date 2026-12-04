@@ -292,7 +292,7 @@ console.log('\n1 · Duelos de comunidad\n');
 const openCommunity = await publish(ana, {
   title: 'Correr 10 km sin parar',
   description: 'Una vuelta a la costanera sin pause. Foto con el reloj en pantalla.',
-  category: 'running',
+  category: 'cuerpo',
   stakeStars: 100,
   timingPreset: 'immediate',
   creatorTimezone: 'America/Argentina/Buenos_Aires',
@@ -300,7 +300,7 @@ const openCommunity = await publish(ana, {
 await publish(dora, {
   title: 'Cookear sin mirar el celular',
   description: 'Treinta minutos entera. Timer a la vista y la mesada desordenada.',
-  category: 'cook',
+  category: 'ingenio',
   stakeStars: 50,
   timingPreset: 'immediate',
   creatorTimezone: 'America/Argentina/Buenos_Aires',
@@ -308,7 +308,7 @@ await publish(dora, {
 await publish(fabio, {
   title: 'Leer 30 páginas sin el teléfono',
   description: 'Cualquier libro. Foto de la página con la hora del celular atrás.',
-  category: 'study',
+  category: 'ingenio',
   stakeStars: 250,
   timingPreset: 'immediate',
   creatorTimezone: 'America/Argentina/Buenos_Aires',
@@ -318,7 +318,7 @@ console.log('\n2 · Duelos entre amigos\n');
 const friendDuel = await publish(ana, {
   title: '50 flexiones en una toma',
   description: 'Cámara fija, una sola toma, sin cortes. Que se vea el contador de reps.',
-  category: 'fitness',
+  category: 'cuerpo',
   stakeStars: 100,
   timingPreset: 'immediate',
   creatorTimezone: 'America/Argentina/Buenos_Aires',
@@ -350,7 +350,7 @@ log('quedó empatado y esperando a la comunidad');
 const runningFriendDuel = await publish(bruno, {
   title: 'Subir 400 escalones en total',
   description: 'Cualquier escalera del barrio. Que se vea el número de climb.',
-  category: 'fitness',
+  category: 'cuerpo',
   stakeStars: 50,
   timingPreset: 'immediate',
   creatorTimezone: 'America/Argentina/Buenos_Aires',
@@ -365,7 +365,7 @@ console.log('\n3 · Duelos de demostración\n');
 const absenceDuel = await publish(ana, {
   title: 'Desayunar sin azúcar ni pan',
   description: 'Fruta, café y queso. Una foto de la mesa y ya.',
-  category: 'cook',
+  category: 'ingenio',
   stakeStars: 100,
   timingPreset: 'immediate',
   creatorTimezone: 'America/Argentina/Buenos_Aires',
@@ -380,7 +380,7 @@ log('ganó Ciro por la regla de ausencia');
 const communityDuel = await publish(dora, {
   title: 'Hacer 100 sentadillas búlgaras',
   description: 'Sin machine. Cámara de lado y se ven las rodillas.',
-  category: 'fitness',
+  category: 'cuerpo',
   stakeStars: 250,
   timingPreset: 'immediate',
   creatorTimezone: 'America/Argentina/Buenos_Aires',
@@ -422,7 +422,7 @@ log(`la comunidad resolvió el duelo — base: ${communityResult.basis}, ganó $
 const drawDuel = await publish(fabio, {
   title: 'Estiramiento de 20 minutos',
   description: 'Toda la cadena, de cuello a isquios. Timer a la vista.',
-  category: 'habit',
+  category: 'cuerpo',
   stakeStars: 100,
   timingPreset: 'immediate',
   creatorTimezone: 'America/Argentina/Buenos_Aires',
@@ -440,7 +440,7 @@ log(`nadie votó: empate, se devolvieron las apuestas — base: ${drawResult.bas
 const judgedDuel = await publish(bruno, {
   title: 'Caminar 8 km el domingo',
   description: 'Ruta con GPS en la captura y la hora arriba.',
-  category: 'city',
+  category: 'bardo',
   stakeStars: 100,
   timingPreset: 'immediate',
   creatorTimezone: 'America/Argentina/Buenos_Aires',

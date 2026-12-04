@@ -66,7 +66,7 @@ async function publish(user) {
     body: JSON.stringify({
       title: `Prog ${runId} ${randomUUID().slice(0, 6)}`,
       description: 'Reto para verificar el awarding de progresión.',
-      category: 'fitness',
+      category: 'cuerpo',
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),

@@ -34,7 +34,7 @@ async function publish(owner) {
     body: JSON.stringify({
       title: `T009-${runId}-${randomUUID().slice(0, 6)}`,
       description: 'Reto de integración para aceptar un duelo.',
-      category: 'fitness',
+      category: 'cuerpo',
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),

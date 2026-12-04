@@ -69,7 +69,7 @@ async function publish(token, kind) {
     body: JSON.stringify({
       title: `T008-${runId}-${kind}`,
       description: 'Reto de integración para probar el cierre de retos.',
-      category: 'fitness',
+      category: 'cuerpo',
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),
