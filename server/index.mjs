@@ -1309,6 +1309,32 @@ app.post('/api/challenges', requireAuth, async (request, response) => {
     return;
   }
 
+  // The symbolic stake ("el que pierde paga los helados"): free text, group
+  // challenges only. Whitespace-only counts as none. Length is in code points
+  // ([...s].length), which is what Postgres char_length counts in the CHECK.
+  const rawStake = request.body?.stakeText ?? null;
+  if (rawStake !== null && typeof rawStake !== 'string') {
+    response.status(400).json({ error: 'El premio tiene que ser un texto.' });
+    return;
+  }
+  const stakeText = rawStake?.trim() || null;
+  if (stakeText && !groupId) {
+    response.status(400).json({ error: 'El premio solo se puede poner en retos de grupo.' });
+    return;
+  }
+  if (stakeText && [...stakeText].length > 80) {
+    response.status(400).json({ error: 'El premio puede tener hasta 80 caracteres.' });
+    return;
+  }
+  // One line of plain text: no control characters or line breaks (Postgres
+  // refuses \u0000 and would answer 500), no direction overrides that could
+  // disguise the shared message, and no broken surrogate pairs.
+  // (Broken pairs are matched by hand: String#isWellFormed needs Node 20+.)
+  if (stakeText && /[\p{Cc}\p{Zl}\p{Zp}\u202A-\u202E\u2066-\u2069]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(stakeText)) {
+    response.status(400).json({ error: 'El premio tiene que ser una sola línea de texto común.' });
+    return;
+  }
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -1316,13 +1342,13 @@ app.post('/api/challenges', requireAuth, async (request, response) => {
       INSERT INTO challenges (
         slug, title, description, category, visibility, reward_stars,
         starts_at, ends_at, created_by, stake_stars, timing_preset,
-        creator_timezone, acceptance_expires_at, evidence_starts_at, group_id
+        creator_timezone, acceptance_expires_at, evidence_starts_at, group_id, stake_text
       )
       VALUES ($1, $2, $3, $4, CASE WHEN $11::uuid IS NULL THEN 'open' ELSE 'squad' END,
-              0, now(), $5, $6, $7, $8, $9, $5, $10, $11)
+              0, now(), $5, $6, $7, $8, $9, $5, $10, $11, $12)
       RETURNING id, slug, title, description, category, visibility, reward_stars,
                 starts_at, ends_at, stake_stars, timing_preset, creator_timezone,
-                acceptance_expires_at, evidence_starts_at, group_id
+                acceptance_expires_at, evidence_starts_at, group_id, stake_text
     `, [
       `community-${randomBytes(12).toString('hex')}`,
       title,
@@ -1335,6 +1361,7 @@ app.post('/api/challenges', requireAuth, async (request, response) => {
       timing.value.creatorTimezone,
       timing.value.evidenceStartsAt,
       groupId,
+      stakeText,
     ]);
     const challenge = rows[0];
     await client.query('COMMIT');
@@ -1359,6 +1386,7 @@ app.post('/api/challenges', requireAuth, async (request, response) => {
       creatorName: request.authUser.display_name,
       creatorId: request.authUser.id,
       groupId: challenge.group_id ?? null,
+      stakeText: challenge.stake_text ?? null,
       startsAt: challenge.starts_at,
       endsAt: challenge.ends_at,
     });
@@ -1780,7 +1808,7 @@ app.get('/api/challenges/:id', optionalAuth, async (request, response) => {
              WHERE t.event_key = 'duel-reward:' || c.id::text
                AND p.direction = 'credit' AND p.wallet_user_id = $2::uuid)::int AS stars_earned,
            opponent.display_name AS opponent_name,
-           c.group_id, g.name AS group_name
+           c.group_id, g.name AS group_name, c.stake_text
     FROM challenges c
     LEFT JOIN users u ON u.id = c.created_by
     LEFT JOIN users opponent ON opponent.id = c.accepted_by
@@ -1845,6 +1873,7 @@ app.get('/api/challenges/:id', optionalAuth, async (request, response) => {
     starsEarned: challenge.stars_earned,
     groupId: challenge.group_id ?? null,
     groupName: challenge.group_name ?? null,
+    stakeText: challenge.stake_text ?? null,
   });
 });
 

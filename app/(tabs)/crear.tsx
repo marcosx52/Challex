@@ -90,6 +90,8 @@ export default function CreateChallengeScreen() {
 
   const [title, setTitle] = useState(() => rematch.rematchTitle ?? '');
   const [description, setDescription] = useState(() => rematch.rematchDescription ?? '');
+  // What the friends play for. Only offered, and only sent, when the reto goes to a group.
+  const [stakeText, setStakeText] = useState('');
   const [category, setCategory] = useState(() => (
     challengeTopics.some((topic) => topic.id === rematch.rematchCategory) ? rematch.rematchCategory! : 'fitness'
   ));
@@ -165,7 +167,7 @@ export default function CreateChallengeScreen() {
       const response = await apiFetch('/api/challenges', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, description, category, timingPreset, creatorTimezone, ...(targetGroupId ? { groupId: targetGroupId } : {}) }),
+        body: JSON.stringify({ title, description, category, timingPreset, creatorTimezone, ...(targetGroupId ? { groupId: targetGroupId, ...(stakeText.trim() ? { stakeText } : {}) } : {}) }),
       });
       const result = (await response.json()) as CreatedChallenge & { error?: string };
       if (!response.ok) throw new Error(result.error || 'No se pudo publicar el reto.');
@@ -374,6 +376,25 @@ export default function CreateChallengeScreen() {
                     style={[inputStyle, { minHeight: 100, paddingTop: 14, lineHeight: 20 }]}
                   />
                 </View>
+
+                {targetGroupId ? (
+                  <View style={{ gap: 7 }}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                      <Eyebrow>¿Qué se juegan? (opcional)</Eyebrow>
+                      <Text mono size={10} color={theme.textDim}>
+                        {[...stakeText].length}/80
+                      </Text>
+                    </View>
+                    <TextInput
+                      value={stakeText}
+                      onChangeText={setStakeText}
+                      placeholder="Ej: el que pierde paga los helados"
+                      placeholderTextColor={theme.textDim}
+                      maxLength={80}
+                      style={inputStyle}
+                    />
+                  </View>
+                ) : null}
 
                 <View style={{ gap: sp(10) }}>
                   <Eyebrow>Categoría</Eyebrow>

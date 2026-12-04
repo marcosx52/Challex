@@ -15,6 +15,8 @@ export type DuelShareInput = {
   acceptedBy?: string | null;
   opponentName?: string | null;
   winnerUserId?: string | null;
+  /** What the friends play for, free text from the creator. Never money or Stars. */
+  stakeText?: string | null;
 };
 
 /**
@@ -34,6 +36,18 @@ function nameOf(duel: DuelShareInput, userId: string | null | undefined) {
   return null;
 }
 
+const TIE_STAKE_LINE = 'Empate: el trofeo es de los dos. ¿Y lo que se jugaban? Arreglen entre ustedes.';
+
+/**
+ * "Se jugaban: <text>." The period is added only when the text does not
+ * already end in punctuation, so "paga los helados!" never becomes "!.".
+ */
+function stakeLine(stakeText: string | null | undefined) {
+  const text = stakeText?.trim();
+  if (!text) return '';
+  return `Se jugaban: ${/[.!?…]$/.test(text) ? text : `${text}.`}`;
+}
+
 /** Returns null when there is nothing to share (no result yet, nobody played). */
 export function duelResultMessage(duel: DuelShareInput, appLink: string): string | null {
   const reto = `"${duel.title}"`;
@@ -46,14 +60,16 @@ export function duelResultMessage(duel: DuelShareInput, appLink: string): string
     const headline = winner
       ? `🏆 ${winner} ganó el duelo ${reto}${group}.`
       : `🏆 Terminó el duelo ${reto}${group} y ya hay ganador.`;
-    return `${headline}\n\n${invite}`;
+    const stake = stakeLine(duel.stakeText);
+    return `${headline}\n${stake ? `${stake}\n` : ''}\n${invite}`;
   }
 
   if (duel.status === 'refunded' && duel.tied) {
     const a = duel.creatorName;
     const b = duel.opponentName;
     const who = a && b ? ` entre ${a} y ${b}` : '';
-    return `🤝 Empate en el duelo ${reto}${group}: trofeo compartido${who}. Se viene la revancha.\n\n${invite}`;
+    const headline = `🤝 Empate en el duelo ${reto}${group}: trofeo compartido${who}. Se viene la revancha.`;
+    return `${headline}\n${duel.stakeText?.trim() ? `${TIE_STAKE_LINE}\n` : ''}\n${invite}`;
   }
 
   return null;
