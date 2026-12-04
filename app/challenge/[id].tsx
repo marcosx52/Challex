@@ -199,6 +199,10 @@ export default function ChallengeDetailScreen() {
   const [mediaUris, setMediaUris] = useState<Record<string, string>>({});
   const objectUrls = useRef<string[]>([]);
   const [uploading, setUploading] = useState(false);
+  // Proofs stay hidden until the duel closes, so a successful upload changed
+  // nothing on screen: no "sent", same button. People only found out on the
+  // second try, from the "Ya enviaste una prueba" error.
+  const [evidenceSent, setEvidenceSent] = useState(false);
   const [votingId, setVotingId] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(() => new Date().getTime());
 
@@ -258,6 +262,7 @@ export default function ChallengeDetailScreen() {
       });
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error || 'No se pudo enviar la prueba.');
+      setEvidenceSent(true);
       await loadEvidence();
     } catch (cause) {
       setEvidenceError(cause instanceof Error ? cause.message : 'No se pudo enviar la prueba.');
@@ -408,7 +413,7 @@ export default function ChallengeDetailScreen() {
   const canUploadEvidence = Boolean(user && challenge && inSubmissionWindow && (
     challenge.participationMode === 'weekly' && challenge.status === 'open'
     || challenge.status === 'matched' && [challenge.creatorId, challenge.acceptedBy].includes(user.id)
-  ) && !evidence.some((item) => item.participantUserId === user?.id));
+  ) && !evidenceSent && !evidence.some((item) => item.participantUserId === user?.id));
 
   const gap = sp(12);
 
@@ -868,7 +873,13 @@ export default function ChallengeDetailScreen() {
                     </View>
                   )}
 
-                  {evidence.length === 0 && !evidenceBusy && !evidenceError && (
+                  {evidenceSent && evidence.length === 0 && (
+                    <Text size={13} color={theme.success} style={{ lineHeight: 19 }}>
+                      ✓ Tu prueba quedó enviada. Las pruebas se ven cuando cierra el duelo y empieza la votación.
+                    </Text>
+                  )}
+
+                  {evidence.length === 0 && !evidenceSent && !evidenceBusy && !evidenceError && (
                     <Text size={12} color={theme.textMuted} style={{ lineHeight: 18 }}>
                       Todavía no hay pruebas disponibles para tu sesión.
                     </Text>
