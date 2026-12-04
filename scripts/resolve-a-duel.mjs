@@ -75,7 +75,7 @@ const register = async (displayName) => {
   const email = `duelo-${displayName.toLowerCase().replace(/[^a-z0-9]/g, '')}-${stamp}@integration.test`;
   const session = await call('/api/auth/register', {
     method: 'POST',
-    body: { displayName, email, password: PASSWORD },
+    body: { displayName, email, password: PASSWORD, adultConfirmed: true },
   });
   return { ...session.user, token: session.token, email, password: PASSWORD };
 };

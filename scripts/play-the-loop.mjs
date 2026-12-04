@@ -60,7 +60,7 @@ const register = async (displayName) => {
     body: {
       displayName,
       email: `${displayName.toLowerCase().replace(/[^a-z0-9]/g, '')}-${Date.now()}@integration.test`,
-      password: 'test-only-password-2026',
+      password: 'test-only-password-2026', adultConfirmed: true,
     },
   });
   return { name: displayName, id: session.user.id, token: session.token };

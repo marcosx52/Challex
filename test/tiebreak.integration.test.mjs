@@ -24,6 +24,7 @@ const PASSWORD = 'test-only-password-2026';
 const fixtures = ['ana', 'beto', 'c1', 'c2', 'c3', 'c4'].map((role) => ({
   email: `t022-${role}@integration.test`,
   displayName: `T022 ${role}`,
+  adultConfirmed: true,
   password: PASSWORD,
 }));
 

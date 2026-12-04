@@ -9,6 +9,7 @@ const fixture = {
   email: 't007-staked-publishing@integration.test',
   displayName: 'T007 Staked Publishing',
   password: 'test-only-password-2026',
+  adultConfirmed: true,
 };
 let server;
 let baseUrl;

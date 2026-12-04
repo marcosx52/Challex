@@ -3,7 +3,7 @@ import { after, before, test } from 'node:test';
 import { app, pool } from '../server/index.mjs';
 
 const email = 't006-signup@integration.test';
-const credentials = { email, displayName: 'T006 Signup', password: 'test-only-password-2026' };
+const credentials = { email, displayName: "T006 Signup", password: "test-only-password-2026", adultConfirmed: true };
 let server;
 let baseUrl;
 
