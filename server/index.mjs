@@ -49,6 +49,7 @@ import {
 import { BADGE_CATALOG, BADGE_RARITIES, rankForLevel } from './progression-badges.mjs';
 import { readProgressionStats, readWinStreak } from './progression-stats.mjs';
 import { listOpenTiebreaks } from './tiebreaks.mjs';
+import { MVP_SHOW } from './mvp-cuts.mjs';
 import { TIEBREAK_WINDOW_MS, VOTING_WINDOW_MS } from './duel-phases.mjs';
 import { REPORT_REASONS, readReportQueue, reportSubject, validateReportInput } from './reports.mjs';
 import {
@@ -1240,9 +1241,12 @@ app.get('/api/challenges', async (request, response) => {
       AND c.starts_at <= now()
       AND c.ends_at > now()
       AND ($1::text IS NULL OR c.category = $1)
+      -- The weekly challenge is an MVP cut (server/mvp-cuts.mjs): hidden from
+      -- this list, still served by /api/challenges/weekly and its detail.
+      AND ($2::boolean OR c.participation_mode <> 'weekly')
     ORDER BY c.starts_at DESC, c.reward_stars DESC, c.created_at DESC
     LIMIT 50
-  `, [requestedCategory]);
+  `, [requestedCategory, MVP_SHOW.weeklyChallenge]);
 
   response.json({
     items: rows.map((challenge) => ({
