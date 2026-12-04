@@ -10,6 +10,8 @@ const fixture = {
   email: 'tres-categorias@integration.test',
   displayName: 'Tres Categorias',
   password: 'test-only-password-2026',
+  // Required once the +18 confirmation lands (#18); ignored by a server without it.
+  adultConfirmed: true,
 };
 let server;
 let baseUrl;
