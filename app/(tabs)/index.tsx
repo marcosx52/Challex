@@ -208,7 +208,15 @@ export default function HomeScreen() {
             />
           </View>
 
-          <View style={{ padding: sp(18), flexDirection: 'row', alignItems: 'center', gap: sp(12) }}>
+          {/* Signed out, this row says "Entrá a retar · Creá tu cuenta y arrancá", so it
+              has to take you there: it read as a button and did nothing. */}
+          <Pressable
+            disabled={Boolean(user)}
+            onPress={() => router.push('/(tabs)/perfil')}
+            accessibilityRole={user ? undefined : 'button'}
+            accessibilityLabel={user ? undefined : 'Entrá a retar: creá tu cuenta'}
+            style={{ padding: sp(18), flexDirection: 'row', alignItems: 'center', gap: sp(12) }}
+          >
             <AvatarFrame
               name={user?.displayName ?? 'Invitado'}
               size={72}
@@ -224,7 +232,7 @@ export default function HomeScreen() {
                 {user ? 'Listo para el próximo duelo' : 'Creá tu cuenta y arrancá'}
               </Text>
             </View>
-          </View>
+          </Pressable>
 
           <View style={{ paddingHorizontal: sp(18), paddingBottom: sp(18), marginTop: sp(16) }}>
             <View style={{ flexDirection: 'row', gap: sp(10) }}>

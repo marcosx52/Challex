@@ -14,7 +14,9 @@ export function StarCoin({ size = 32, glow }: { size?: number; glow?: boolean })
   return (
     <View
       style={[
-        { width: size, height: size },
+        // Round, so the glow follows the coin: on a square box it drew a dark
+        // square behind it.
+        { width: size, height: size, borderRadius: size / 2 },
         glow ? { boxShadow: '0px 0px 8px rgba(255, 212, 61, 0.7)' } : null,
       ]}
     >

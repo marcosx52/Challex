@@ -12,6 +12,7 @@ import { challengeTopics } from '@/constants/challengeTopics';
 import { useSp, useTheme, stops } from '@/theme';
 import { apiBaseUrl } from '@/constants/apiBase';
 import { canShareDuelResult, duelResultMessage } from '@/lib/duelShare';
+import { endSentence } from '@/lib/sentence';
 import {
   AvatarFrame,
   Badge,
@@ -21,7 +22,6 @@ import {
   Eyebrow,
   GradientCard,
   Icon,
-  StarCoin,
   StarsValue,
   Text,
   TopBar,
@@ -198,6 +198,10 @@ export default function ChallengeDetailScreen() {
   const [mediaUris, setMediaUris] = useState<Record<string, string>>({});
   const objectUrls = useRef<string[]>([]);
   const [uploading, setUploading] = useState(false);
+  // Proofs stay hidden until the duel closes, so a successful upload changed
+  // nothing on screen: no "sent", same button. People only found out on the
+  // second try, from the "Ya enviaste una prueba" error.
+  const [evidenceSent, setEvidenceSent] = useState(false);
   const [votingId, setVotingId] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(() => new Date().getTime());
 
@@ -257,6 +261,7 @@ export default function ChallengeDetailScreen() {
       });
       const body = await response.json() as { error?: string };
       if (!response.ok) throw new Error(body.error || 'No se pudo enviar la prueba.');
+      setEvidenceSent(true);
       await loadEvidence();
     } catch (cause) {
       setEvidenceError(cause instanceof Error ? cause.message : 'No se pudo enviar la prueba.');
@@ -351,7 +356,18 @@ export default function ChallengeDetailScreen() {
         ...current, status: 'matched', acceptedBy: user?.id,
         startsAt: result.startsAt || current.startsAt, endsAt: result.endsAt || current.endsAt,
       } : current);
-      await refreshWallet();
+      // The patch above is only what /accept returns. The rival's name and the
+      // clock that opens the upload button were stale until a reload: the screen
+      // said "Rival" and hid "Enviar prueba" right after accepting.
+      // A failed refetch keeps the patched challenge: the accept already happened.
+      setCurrentTime(new Date().getTime());
+      const [fresh] = await Promise.all([
+        apiFetch(`/api/challenges/${encodeURIComponent(id)}`)
+          .then((reply) => (reply.ok ? reply.json() as Promise<Challenge> : null))
+          .catch(() => null),
+        refreshWallet(),
+      ]);
+      if (fresh) setChallenge(fresh);
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : 'No se pudo aceptar el reto.');
     } finally {
@@ -403,7 +419,7 @@ export default function ChallengeDetailScreen() {
   const canUploadEvidence = Boolean(user && challenge && inSubmissionWindow && (
     challenge.participationMode === 'weekly' && challenge.status === 'open'
     || challenge.status === 'matched' && [challenge.creatorId, challenge.acceptedBy].includes(user.id)
-  ) && !evidence.some((item) => item.participantUserId === user?.id));
+  ) && !evidenceSent && !evidence.some((item) => item.participantUserId === user?.id));
 
   const gap = sp(12);
 
@@ -547,10 +563,8 @@ export default function ChallengeDetailScreen() {
             >
               <Eyebrow color={theme.gold}>{starsEyebrow(challenge)}</Eyebrow>
               {starsAmount(challenge) > 0
-                ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <StarCoin size={30} glow />
-                  <StarsValue value={starsAmount(challenge)} size={32} color={theme.gold} />
-                </View>
+                // StarsValue already draws its own coin; a second one sat beside it.
+                ? <StarsValue value={starsAmount(challenge)} size={32} color={theme.gold} glow />
                 : <Text display uppercase weight="700" size={14} color={theme.textMuted}>
                   {challenge.status === 'settled' || challenge.status === 'refunded' ? 'Esta vez no sumaste' : 'Se juega por la gloria'}
                 </Text>}
@@ -567,14 +581,18 @@ export default function ChallengeDetailScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 5,
-                  height: 26,
+                  // A long es-AR date ran past the right edge at a fixed height:
+                  // let the chip shrink and the date wrap instead.
+                  flexShrink: 1,
+                  minHeight: 26,
+                  paddingVertical: 4,
                   paddingHorizontal: 10,
                   borderRadius: 10,
                   backgroundColor: theme.cardSoft,
                 }}
               >
                 <Icon name="clock" size={12} color={theme.textMuted} />
-                <Text mono weight="700" size={11} color={theme.textMuted}>
+                <Text mono weight="700" size={11} color={theme.textMuted} style={{ flexShrink: 1 }}>
                   {formatDate(challenge.endsAt, challenge.creatorTimezone)}
                 </Text>
               </View>
@@ -745,7 +763,7 @@ export default function ChallengeDetailScreen() {
               <Card variant="soft" style={{ gap: sp(6) }}>
                 <Text display uppercase weight="800" size={12} color={theme.success}>Reto aceptado</Text>
                 <Text size={13} color={theme.textMuted} style={{ lineHeight: 19 }}>
-                  El duelo empieza {formatDate(challenge.startsAt, challenge.creatorTimezone)}.
+                  {endSentence(`El duelo empieza ${formatDate(challenge.startsAt, challenge.creatorTimezone)}`)}
                 </Text>
               </Card>
             )}
@@ -753,7 +771,7 @@ export default function ChallengeDetailScreen() {
               <Card style={{ gap: sp(10) }}>
                 <Text display uppercase weight="800" size={12} color={theme.primary}>Duelo en curso</Text>
                 <Text size={13} color={theme.textMuted} style={{ lineHeight: 19 }}>
-                  El reto cierra {formatDate(challenge.endsAt, challenge.creatorTimezone)}. La prueba y votación se completan desde sus acciones autorizadas.
+                  {endSentence(`El reto cierra ${formatDate(challenge.endsAt, challenge.creatorTimezone)}`)} La prueba y votación se completan desde sus acciones autorizadas.
                 </Text>
                 {user && (user.id === challenge.creatorId || user.id === challenge.acceptedBy)
                   && currentTime >= new Date(challenge.endsAt).getTime() + 24 * 60 * 60 * 1000 && (
@@ -775,7 +793,7 @@ export default function ChallengeDetailScreen() {
                   <Text display uppercase weight="800" size={12} color={theme.primary}>Pruebas y votación</Text>
                   <Text size={13} color={theme.textMuted} style={{ lineHeight: 19 }}>
                     {currentTime < new Date(challenge.endsAt).getTime()
-                      ? `Podés enviar una prueba hasta ${formatDate(challenge.endsAt, challenge.creatorTimezone)}.`
+                      ? endSentence(`Podés enviar una prueba hasta ${formatDate(challenge.endsAt, challenge.creatorTimezone)}`)
                       : challenge.groupId
                         ? `Vota todo ${challenge.groupName ?? 'el grupo'}, cada uno las pruebas que no son suyas. La votación cierra 24 horas después del reto.`
                         : 'Las pruebas se pueden consultar y votar durante 24 horas después del cierre.'}
@@ -863,7 +881,13 @@ export default function ChallengeDetailScreen() {
                     </View>
                   )}
 
-                  {evidence.length === 0 && !evidenceBusy && !evidenceError && (
+                  {evidenceSent && evidence.length === 0 && (
+                    <Text size={13} color={theme.success} style={{ lineHeight: 19 }}>
+                      ✓ Tu prueba quedó enviada. Las pruebas se ven cuando cierra el duelo y empieza la votación.
+                    </Text>
+                  )}
+
+                  {evidence.length === 0 && !evidenceSent && !evidenceBusy && !evidenceError && (
                     <Text size={12} color={theme.textMuted} style={{ lineHeight: 18 }}>
                       Todavía no hay pruebas disponibles para tu sesión.
                     </Text>
