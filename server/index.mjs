@@ -1322,6 +1322,13 @@ app.post('/api/challenges', requireAuth, async (request, response) => {
     response.status(400).json({ error: 'El premio puede tener hasta 80 caracteres.' });
     return;
   }
+  // One line of plain text: no control characters or line breaks (Postgres
+  // refuses \u0000 and would answer 500), no direction overrides that could
+  // disguise the shared message, and no broken surrogate pairs.
+  if (stakeText && (/[\p{Cc}\u202A-\u202E\u2066-\u2069]/u.test(stakeText) || !stakeText.isWellFormed())) {
+    response.status(400).json({ error: 'El premio tiene que ser una sola línea de texto común.' });
+    return;
+  }
 
   const client = await pool.connect();
   try {

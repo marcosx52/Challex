@@ -92,4 +92,9 @@ test('empty or blank stakes change nothing', () => {
   for (const stakeText of [null, undefined, '', '   ']) {
     assert.equal(duelResultMessage({ ...base, status: 'settled', winnerUserId: 'u2', stakeText }, LINK), plain);
   }
+  const tie = { ...base, status: 'refunded', tied: true };
+  const plainTie = duelResultMessage(tie, LINK);
+  for (const stakeText of [null, '', '   ']) {
+    assert.equal(duelResultMessage({ ...tie, stakeText }, LINK), plainTie);
+  }
 });
