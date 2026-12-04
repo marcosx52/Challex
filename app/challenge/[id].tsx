@@ -62,6 +62,7 @@ type Challenge = {
   participationMode?: 'duel' | 'weekly';
   groupId?: string | null;
   groupName?: string | null;
+  stakeText?: string | null;
 };
 
 type Evidence = {
@@ -588,6 +589,24 @@ export default function ChallengeDetailScreen() {
               <Text size={14} color={theme.textMuted} style={{ marginTop: sp(8), lineHeight: 21 }}>
                 {challenge.description}
               </Text>
+              {challenge.stakeText ? (
+                <View
+                  style={{
+                    marginTop: sp(12),
+                    paddingVertical: sp(10),
+                    paddingHorizontal: sp(12),
+                    borderRadius: 12,
+                    borderWidth: 1,
+                    borderColor: theme.gold,
+                    backgroundColor: `${theme.gold}1A`,
+                  }}
+                >
+                  {/* Plain text on purpose: written by a user, never HTML or a link. */}
+                  <Text size={14} weight="700" style={{ lineHeight: 20 }}>
+                    {`Se juegan: ${challenge.stakeText}`}
+                  </Text>
+                </View>
+              ) : null}
             </View>
 
             {/* Reglas — spec 7.4 */}
