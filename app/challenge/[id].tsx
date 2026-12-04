@@ -574,14 +574,18 @@ export default function ChallengeDetailScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   gap: 5,
-                  height: 26,
+                  // A long es-AR date ran past the right edge at a fixed height:
+                  // let the chip shrink and the date wrap instead.
+                  flexShrink: 1,
+                  minHeight: 26,
+                  paddingVertical: 4,
                   paddingHorizontal: 10,
                   borderRadius: 10,
                   backgroundColor: theme.cardSoft,
                 }}
               >
                 <Icon name="clock" size={12} color={theme.textMuted} />
-                <Text mono weight="700" size={11} color={theme.textMuted}>
+                <Text mono weight="700" size={11} color={theme.textMuted} style={{ flexShrink: 1 }}>
                   {formatDate(challenge.endsAt, challenge.creatorTimezone)}
                 </Text>
               </View>
