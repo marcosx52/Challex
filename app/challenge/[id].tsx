@@ -352,7 +352,11 @@ export default function ChallengeDetailScreen() {
         ...current, status: 'matched', acceptedBy: user?.id,
         startsAt: result.startsAt || current.startsAt, endsAt: result.endsAt || current.endsAt,
       } : current);
-      await refreshWallet();
+      // The patch above is only what /accept returns. The rival's name and the
+      // clock that opens the upload button were stale until a reload: the screen
+      // said "Rival" and hid "Enviar prueba" right after accepting.
+      setCurrentTime(new Date().getTime());
+      await Promise.all([loadChallenge(), refreshWallet()]);
     } catch (cause) {
       setActionError(cause instanceof Error ? cause.message : 'No se pudo aceptar el reto.');
     } finally {
