@@ -4,6 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/auth/AuthContext';
 import { inviteLink, type GroupChallenge, type GroupDetail } from '@/auth/useGroups';
 import { challengeTopics } from '@/constants/challengeTopics';
+import { normalizeCategoryKey } from '@/constants/challengeCategories';
 import { useSp, useTheme } from '@/theme';
 import { AvatarFrame, Badge, Button, Card, CategoryTag, Eyebrow, Text, TopBar } from '@/components/ui';
 
@@ -123,7 +124,7 @@ export default function GroupScreen() {
                   </Text>
                 </Card>
               ) : challenges.map((challenge) => {
-                const topic = topicById[challenge.category];
+                const topic = topicById[normalizeCategoryKey(challenge.category) ?? ''];
                 return (
                   <Pressable key={challenge.id} onPress={() => router.push(`/challenge/${challenge.id}`)} accessibilityRole="button">
                     <Card style={{ gap: sp(6) }}>

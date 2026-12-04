@@ -53,7 +53,7 @@ async function createMatchedDuel(creator, opponent) {
     body: JSON.stringify({
       title: `T021-${runId}-${randomUUID().slice(0, 5)}`,
       description: 'Duelo de integración para comprobar el empate.',
-      category: 'fitness',
+      category: 'cuerpo',
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),

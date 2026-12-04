@@ -92,7 +92,7 @@ const challenge = await call('/api/challenges', {
     title: `Correr 5 km al amanecer ${stamp % 1000}`,
     description:
       'Salimos a las 7 por la costanera y hacemos 5 km. Foto con el reloj en pantalla y la hora puesta.',
-    category: 'running',
+    category: 'cuerpo',
     stakeStars: 100,
     timingPreset: 'immediate',
     creatorTimezone: 'America/Argentina/Buenos_Aires',

@@ -9,24 +9,28 @@ export interface ChallengeCategory {
   subtitle: string;
 }
 
-/** The 14-category catalog from the UX/UI spec, section 4.1. */
+/** The three categories: Cuerpo, Ingenio and Bardo. */
 export const CHALLENGE_CATEGORIES: ChallengeCategory[] = [
-  { key: 'fitness', name: 'Deporte', color: '#FF5A1F', icon: 'dumbbell', emoji: '💪', subtitle: 'Flexiones, abdominales, pesas' },
-  { key: 'running', name: 'Running', color: '#FF8A50', icon: 'run', emoji: '🏃', subtitle: 'GPS · distancia · tiempo' },
-  { key: 'dance', name: 'Baile', color: '#FF3D81', icon: 'music', emoji: '💃', subtitle: 'Coreos, baile, TikTok' },
-  { key: 'photo', name: 'Foto', color: '#22D07A', icon: 'camera', emoji: '📷', subtitle: 'Foto creativa · fotografía' },
-  { key: 'video', name: 'Video', color: '#E63C0A', icon: 'video', emoji: '🎬', subtitle: 'Edición, sketches, vlog' },
-  { key: 'music', name: 'Música', color: '#8A4DFF', icon: 'music', emoji: '🎵', subtitle: 'Cover, instrumento, canto' },
-  { key: 'art', name: 'Arte', color: '#FF2E66', icon: 'palette', emoji: '🎨', subtitle: 'Dibujo, pintura, diseño' },
-  { key: 'cook', name: 'Cocina', color: '#F08A00', icon: 'flame', emoji: '🍳', subtitle: 'Recetas, técnicas, retos' },
-  { key: 'gaming', name: 'Gaming', color: '#00E5FF', icon: 'gamepad', emoji: '🎮', subtitle: 'eSports, FIFA, Fortnite' },
-  { key: 'habit', name: 'Hábito', color: '#3DCFFF', icon: 'shield', emoji: '✨', subtitle: 'Hábitos diarios y rachas' },
-  { key: 'study', name: 'Estudio', color: '#6928E5', icon: 'book', emoji: '📚', subtitle: 'Lectura, idiomas, exámenes' },
-  { key: 'social', name: 'Solidario', color: '#FF1B5C', icon: 'heart', emoji: '❤️', subtitle: 'Causas y acción positiva' },
-  { key: 'city', name: 'Ciudad', color: '#FF6BCB', icon: 'pin', emoji: '📍', subtitle: 'Lugares y rutas urbanas' },
-  { key: 'trivia', name: 'Trivia', color: '#FFC93D', icon: 'bolt', emoji: '⚡', subtitle: 'Preguntas y conocimiento' },
+  { key: 'cuerpo', name: 'Cuerpo', color: '#FF5A1F', icon: 'dumbbell', emoji: '💪', subtitle: 'Deporte y físico' },
+  { key: 'ingenio', name: 'Ingenio', color: '#8A4DFF', icon: 'bolt', emoji: '🧠', subtitle: 'Trivia, habilidad y creatividad' },
+  { key: 'bardo', name: 'Bardo', color: '#FF3D81', icon: 'sparkles', emoji: '🤪', subtitle: 'Social, humor y retos absurdos' },
 ];
 
 export const CATEGORY_BY_KEY: Record<string, ChallengeCategory> = Object.fromEntries(
   CHALLENGE_CATEGORIES.map((category) => [category.key, category]),
 );
+
+/** The 14 old keys and the category each became (same table as migration 0027). */
+export const LEGACY_CATEGORY_MAP: Record<string, string> = {
+  fitness: 'cuerpo', running: 'cuerpo', dance: 'cuerpo', habit: 'cuerpo',
+  trivia: 'ingenio', study: 'ingenio', photo: 'ingenio', video: 'ingenio',
+  music: 'ingenio', art: 'ingenio', cook: 'ingenio', gaming: 'ingenio',
+  social: 'bardo', city: 'bardo',
+};
+
+/** The current key for any key, old or new; null when unknown. */
+export function normalizeCategoryKey(key: string | undefined | null): string | null {
+  if (!key) return null;
+  if (CATEGORY_BY_KEY[key]) return key;
+  return LEGACY_CATEGORY_MAP[key] ?? null;
+}

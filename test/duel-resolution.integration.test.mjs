@@ -56,7 +56,7 @@ async function publish(owner) {
     body: JSON.stringify({
       title: `T020-${runId}-${randomUUID().slice(0, 5)}`,
       description: 'Duelo de integración para comprobar cómo se decide sin jurado.',
-      category: 'fitness',
+      category: 'cuerpo',
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),

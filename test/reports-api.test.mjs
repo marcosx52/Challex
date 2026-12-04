@@ -65,7 +65,7 @@ async function aChallenge(owner) {
     body: JSON.stringify({
       title: `Reporte ${randomUUID().slice(0, 6)}`,
       description: 'Un reto reportado en la prueba de integración.',
-      category: 'fitness',
+      category: 'cuerpo',
       stakeStars: 50,
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',

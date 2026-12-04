@@ -328,7 +328,7 @@ test('the invitation bonus pays the inviter once the invitee completes a challen
     body: JSON.stringify({
       title: `Friends duel ${randomUUID().slice(0, 6)}`,
       description: 'Duelo para probar el bonus por invitación.',
-      category: 'fitness',
+      category: 'cuerpo',
       stakeStars: 50,
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',
@@ -392,7 +392,7 @@ test('a user who was not invited earns no invitation bonus', async () => {
     body: JSON.stringify({
       title: `Solo duel ${randomUUID().slice(0, 6)}`,
       description: 'Duelo entre dos personas que no son amigas.',
-      category: 'fitness',
+      category: 'cuerpo',
       stakeStars: 50,
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',

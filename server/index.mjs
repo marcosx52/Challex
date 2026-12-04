@@ -52,6 +52,7 @@ import { listOpenTiebreaks } from './tiebreaks.mjs';
 import { MVP_SHOW } from './mvp-cuts.mjs';
 import { TIEBREAK_WINDOW_MS, VOTING_WINDOW_MS } from './duel-phases.mjs';
 import { REPORT_REASONS, readReportQueue, reportSubject, validateReportInput } from './reports.mjs';
+import { CATEGORY_ERROR, isCategory, normalizeCategory } from './categories.mjs';
 import {
   GROUP_ERRORS,
   challengeVisibleTo,
@@ -1213,16 +1214,13 @@ app.get('/api/challenges/weekly', async (_request, response) => {
 });
 
 app.get('/api/challenges', async (request, response) => {
-  const allowedCategories = new Set([
-    'fitness', 'running', 'dance', 'photo', 'video', 'music', 'art',
-    'cook', 'gaming', 'habit', 'study', 'social', 'city', 'trivia',
-  ]);
   const categoryParameter = request.query.category;
-  if (categoryParameter !== undefined && (typeof categoryParameter !== 'string' || !allowedCategories.has(categoryParameter))) {
-    response.status(400).json({ error: 'La categoría seleccionada no existe.' });
+  // An old key (saved filter, shared link) shows the category it became.
+  const requestedCategory = typeof categoryParameter === 'string' ? normalizeCategory(categoryParameter) : null;
+  if (categoryParameter !== undefined && requestedCategory === null) {
+    response.status(400).json({ error: CATEGORY_ERROR });
     return;
   }
-  const requestedCategory = typeof categoryParameter === 'string' ? categoryParameter : null;
 
   const { rows } = await pool.query(`
     SELECT c.id, c.slug, c.title, c.description, c.category, c.visibility, c.reward_stars,
@@ -1270,10 +1268,6 @@ app.post('/api/challenges', requireAuth, async (request, response) => {
   const title = typeof request.body?.title === 'string' ? request.body.title.trim() : '';
   const description = typeof request.body?.description === 'string' ? request.body.description.trim() : '';
   const category = request.body?.category;
-  const allowedCategories = new Set([
-    'fitness', 'running', 'dance', 'photo', 'video', 'music', 'art',
-    'cook', 'gaming', 'habit', 'study', 'social', 'city', 'trivia',
-  ]);
 
   if (title.length < 5 || title.length > 100) {
     response.status(400).json({ error: 'El título debe tener entre 5 y 100 caracteres.' });
@@ -1283,8 +1277,8 @@ app.post('/api/challenges', requireAuth, async (request, response) => {
     response.status(400).json({ error: 'La descripción debe tener entre 10 y 500 caracteres.' });
     return;
   }
-  if (typeof category !== 'string' || !allowedCategories.has(category)) {
-    response.status(400).json({ error: 'Elegí una categoría disponible.' });
+  if (!isCategory(category)) {
+    response.status(400).json({ error: CATEGORY_ERROR });
     return;
   }
 

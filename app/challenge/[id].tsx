@@ -9,6 +9,7 @@ import { ReportButton } from '@/auth/ReportButton';
 import { useWallet } from '@/auth/useWallet';
 import { ChallengeEvidenceMedia } from '@/components/ChallengeEvidenceMedia';
 import { challengeTopics } from '@/constants/challengeTopics';
+import { normalizeCategoryKey } from '@/constants/challengeCategories';
 import { useSp, useTheme, stops } from '@/theme';
 import { apiBaseUrl } from '@/constants/apiBase';
 import { canShareDuelResult, duelResultMessage } from '@/lib/duelShare';
@@ -397,7 +398,7 @@ export default function ChallengeDetailScreen() {
     return () => controller.abort();
   }, [loadChallenge]);
 
-  const category = challenge ? categoryInfo[challenge.category] ?? { label: 'RETO', emoji: '🔥', color: theme.primary } : null;
+  const category = challenge ? categoryInfo[normalizeCategoryKey(challenge.category) ?? ''] ?? { label: 'RETO', emoji: '🔥', color: theme.primary } : null;
   const inSubmissionWindow = challenge && currentTime >= new Date(challenge.startsAt).getTime()
     && currentTime <= new Date(challenge.endsAt).getTime();
   const canUploadEvidence = Boolean(user && challenge && inSubmissionWindow && (

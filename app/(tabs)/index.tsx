@@ -8,7 +8,7 @@ import { useMyGroups } from '@/auth/useGroups';
 import { useProgression } from '@/auth/useProgression';
 import { useTiebreaks } from '@/auth/useTiebreaks';
 import { challengeTopics } from '@/constants/challengeTopics';
-import { CATEGORY_BY_KEY } from '@/constants/challengeCategories';
+import { CATEGORY_BY_KEY, normalizeCategoryKey } from '@/constants/challengeCategories';
 import { useSp, useTheme, stops, TYPE } from '@/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -47,14 +47,11 @@ type OpenChallenge = {
 };
 
 
-/** Old topic ids still live in the database; the new catalog is not applied yet. */
-const topicById = Object.fromEntries(challengeTopics.map((topic) => [topic.id, topic]));
-
 function categoryOf(key: string) {
   const fresh = CATEGORY_BY_KEY[key];
   if (fresh) return { label: fresh.name.toUpperCase(), color: fresh.color };
-  const legacy = topicById[key];
-  return { label: (legacy?.shortLabel ?? 'Reto').toUpperCase(), color: legacy?.color ?? '#FF5A1F' };
+  const mapped = CATEGORY_BY_KEY[normalizeCategoryKey(key) ?? ''];
+  return { label: (mapped?.name ?? 'Reto').toUpperCase(), color: mapped?.color ?? '#FF5A1F' };
 }
 
 function formatTimeLeft(endsAt: string, now: number) {
@@ -471,7 +468,7 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {/* Categories — the shipped catalog is still the 8 topics in the database */}
+        {/* Categories — Cuerpo, Ingenio and Bardo */}
         <View style={{ marginTop: sp(20) }}>
           <SectionHeader
             title="Elegí tu cancha"

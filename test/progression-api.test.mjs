@@ -65,7 +65,7 @@ function publish(user, stakeStars = 50) {
     body: JSON.stringify({
       title: `ProgAPI ${randomUUID().slice(0, 6)}`,
       description: 'Reto para verificar el endpoint de progresión.',
-      category: 'fitness',
+      category: 'cuerpo',
       stakeStars,
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',

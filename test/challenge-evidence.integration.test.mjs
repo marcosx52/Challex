@@ -37,7 +37,7 @@ function publish(owner, timingPreset = 'immediate') {
     body: JSON.stringify({
       title: `T010-${runId}-${randomUUID().slice(0, 5)}`,
       description: 'Prueba de evidencia, plazos y votos con terminos compartidos.',
-      category: 'fitness', timingPreset,
+      category: 'cuerpo', timingPreset,
       creatorTimezone: 'America/Argentina/Buenos_Aires',
     }),
   });

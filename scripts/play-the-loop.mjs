@@ -93,7 +93,7 @@ await step('Ana publica un reto con 100 Stars', async () => {
     body: {
       title: `Correr 5 km al amanecer ${Date.now() % 10000}`,
       description: 'Salimos a las 7 y hacemos 5 km por la costanera. Foto con el reloj visible.',
-      category: 'running',
+      category: 'cuerpo',
       stakeStars: 100,
       timingPreset: 'immediate',
       creatorTimezone: 'America/Argentina/Buenos_Aires',

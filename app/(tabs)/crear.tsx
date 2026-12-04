@@ -4,6 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useAuth } from '@/auth/AuthContext';
 import { useMyGroups } from '@/auth/useGroups';
 import { challengeTopics } from '@/constants/challengeTopics';
+import { normalizeCategoryKey } from '@/constants/challengeCategories';
 import { useSp, useTheme, RADIUS, TYPE } from '@/theme';
 import {
   AvatarFrame,
@@ -31,23 +32,23 @@ const inspirations: {
   emoji: string;
   timing: TimingPreset;
 }[] = [
-  { id: 'focus', title: 'Entregable a tiempo', description: 'Terminá tu informe antes de las 17:00. Confirmen la entrega sin mostrar el contenido ni datos confidenciales.', category: 'study', emoji: '🗂️', timing: 'daily' },
-  { id: 'scene', title: 'Escena de película', description: 'Recreá una escena conocida con tres objetos que tengas en casa. Puntúan creatividad y parecido.', category: 'video', emoji: '🎬', timing: 'daily' },
-  { id: 'move', title: 'Sprint de 30 segundos', description: 'Elegí un movimiento seguro y hacé tantas repeticiones correctas como puedas en medio minuto.', category: 'fitness', emoji: '💪', timing: 'immediate' },
-  { id: 'route', title: 'Dos puntos, un reto', description: 'Elegí dos puntos cercanos y seguros. Filmá parado antes y al llegar; durante el trayecto guardá el teléfono y respetá el tránsito.', category: 'city', emoji: '📍', timing: 'daily' },
-  { id: 'invite', title: '¿Te sumás al plan?', description: 'Invitá a alguien a un evento o feria esta semana y compartí su respuesta con su permiso.', category: 'social', emoji: '🎟️', timing: 'weekly' },
-  { id: 'photo', title: 'Un color, cinco fotos', description: 'Encontrá cinco tonos del mismo color por tu barrio. Gana la serie más original.', category: 'photo', emoji: '📸', timing: 'daily' },
-  { id: 'draw', title: 'Objeto de otro planeta', description: 'Dibujá un objeto de tu casa como si viniera de otro mundo. Cinco minutos; cualquier material vale.', category: 'art', emoji: '🎨', timing: 'daily' },
-  { id: 'trivia', title: 'Dato relámpago', description: 'Hacé una pregunta de cultura general. Cada persona tiene 30 segundos para responder.', category: 'trivia', emoji: '⚡', timing: 'immediate' },
-  { id: 'discover', title: 'Explorá tres cuadras', description: 'Encontrá tres detalles que nunca habías visto. Compartí el paseo sin mostrar direcciones ni personas.', category: 'city', emoji: '🧭', timing: 'daily' },
-  { id: 'boss', title: 'Jefe final', description: 'Acuerden el mismo juego y nivel. Superalo sin perder vidas y compartí la pantalla final.', category: 'gaming', emoji: '🎮', timing: 'daily' },
-  { id: 'poster', title: 'Afiche de una peli inventada', description: 'Inventá el título y dibujá un afiche en diez minutos con lo que tengas. Gana la idea más original.', category: 'art', emoji: '🎞️', timing: 'daily' },
-  { id: 'focus25', title: 'Un bloque de foco', description: 'Elegí una tarea propia y trabajá 25 minutos sin interrupciones. Mostrá el resultado sin revelar datos privados.', category: 'study', emoji: '⏱️', timing: 'immediate' },
-  { id: 'teach', title: 'Enseñalo en 30 segundos', description: 'Explicá un tema que conozcas en medio minuto. La otra persona resume la idea en una frase.', category: 'trivia', emoji: '🎙️', timing: 'immediate' },
-  { id: 'still-life', title: 'Foto de bodegón casero', description: 'Componé una foto con tres objetos y una sola fuente de luz. No muestres documentos ni espacios privados.', category: 'photo', emoji: '💡', timing: 'daily' },
-  { id: 'invite-two', title: 'Plan con invitación', description: 'Elegí un evento público y preguntale a alguien si quiere acompañarte. Sin compras ni presión; compartí la respuesta con permiso.', category: 'social', emoji: '🎫', timing: 'weekly' },
-  { id: 'movement', title: 'Pausa activa a tu ritmo', description: 'En un lugar despejado, elegí tres movimientos cómodos y repetilos durante 30 segundos. Cada quien puede adaptar el reto.', category: 'habit', emoji: '🧘', timing: 'immediate' },
-  { id: 'soundtrack', title: 'Adiviná la película', description: 'Describí una película con tres pistas sin decir nombres propios ni contar el final. La otra persona tiene 30 segundos.', category: 'music', emoji: '🍿', timing: 'immediate' },
+  { id: 'focus', title: 'Entregable a tiempo', description: 'Terminá tu informe antes de las 17:00. Confirmen la entrega sin mostrar el contenido ni datos confidenciales.', category: 'ingenio', emoji: '🗂️', timing: 'daily' },
+  { id: 'scene', title: 'Escena de película', description: 'Recreá una escena conocida con tres objetos que tengas en casa. Puntúan creatividad y parecido.', category: 'ingenio', emoji: '🎬', timing: 'daily' },
+  { id: 'move', title: 'Sprint de 30 segundos', description: 'Elegí un movimiento seguro y hacé tantas repeticiones correctas como puedas en medio minuto.', category: 'cuerpo', emoji: '💪', timing: 'immediate' },
+  { id: 'route', title: 'Dos puntos, un reto', description: 'Elegí dos puntos cercanos y seguros. Filmá parado antes y al llegar; durante el trayecto guardá el teléfono y respetá el tránsito.', category: 'bardo', emoji: '📍', timing: 'daily' },
+  { id: 'invite', title: '¿Te sumás al plan?', description: 'Invitá a alguien a un evento o feria esta semana y compartí su respuesta con su permiso.', category: 'bardo', emoji: '🎟️', timing: 'weekly' },
+  { id: 'photo', title: 'Un color, cinco fotos', description: 'Encontrá cinco tonos del mismo color por tu barrio. Gana la serie más original.', category: 'ingenio', emoji: '📸', timing: 'daily' },
+  { id: 'draw', title: 'Objeto de otro planeta', description: 'Dibujá un objeto de tu casa como si viniera de otro mundo. Cinco minutos; cualquier material vale.', category: 'ingenio', emoji: '🎨', timing: 'daily' },
+  { id: 'trivia', title: 'Dato relámpago', description: 'Hacé una pregunta de cultura general. Cada persona tiene 30 segundos para responder.', category: 'ingenio', emoji: '⚡', timing: 'immediate' },
+  { id: 'discover', title: 'Explorá tres cuadras', description: 'Encontrá tres detalles que nunca habías visto. Compartí el paseo sin mostrar direcciones ni personas.', category: 'bardo', emoji: '🧭', timing: 'daily' },
+  { id: 'boss', title: 'Jefe final', description: 'Acuerden el mismo juego y nivel. Superalo sin perder vidas y compartí la pantalla final.', category: 'ingenio', emoji: '🎮', timing: 'daily' },
+  { id: 'poster', title: 'Afiche de una peli inventada', description: 'Inventá el título y dibujá un afiche en diez minutos con lo que tengas. Gana la idea más original.', category: 'ingenio', emoji: '🎞️', timing: 'daily' },
+  { id: 'focus25', title: 'Un bloque de foco', description: 'Elegí una tarea propia y trabajá 25 minutos sin interrupciones. Mostrá el resultado sin revelar datos privados.', category: 'ingenio', emoji: '⏱️', timing: 'immediate' },
+  { id: 'teach', title: 'Enseñalo en 30 segundos', description: 'Explicá un tema que conozcas en medio minuto. La otra persona resume la idea en una frase.', category: 'ingenio', emoji: '🎙️', timing: 'immediate' },
+  { id: 'still-life', title: 'Foto de bodegón casero', description: 'Componé una foto con tres objetos y una sola fuente de luz. No muestres documentos ni espacios privados.', category: 'ingenio', emoji: '💡', timing: 'daily' },
+  { id: 'invite-two', title: 'Plan con invitación', description: 'Elegí un evento público y preguntale a alguien si quiere acompañarte. Sin compras ni presión; compartí la respuesta con permiso.', category: 'bardo', emoji: '🎫', timing: 'weekly' },
+  { id: 'movement', title: 'Pausa activa a tu ritmo', description: 'En un lugar despejado, elegí tres movimientos cómodos y repetilos durante 30 segundos. Cada quien puede adaptar el reto.', category: 'cuerpo', emoji: '🧘', timing: 'immediate' },
+  { id: 'soundtrack', title: 'Adiviná la película', description: 'Describí una película con tres pistas sin decir nombres propios ni contar el final. La otra persona tiene 30 segundos.', category: 'ingenio', emoji: '🍿', timing: 'immediate' },
 ];
 
 const timings: { id: TimingPreset; label: string; description: string }[] = [
@@ -91,7 +92,7 @@ export default function CreateChallengeScreen() {
   const [title, setTitle] = useState(() => rematch.rematchTitle ?? '');
   const [description, setDescription] = useState(() => rematch.rematchDescription ?? '');
   const [category, setCategory] = useState(() => (
-    challengeTopics.some((topic) => topic.id === rematch.rematchCategory) ? rematch.rematchCategory! : 'fitness'
+    normalizeCategoryKey(rematch.rematchCategory) ?? 'cuerpo'
   ));
   const [selectedInspiration, setSelectedInspiration] = useState<string | null>(null);
   const [timingPreset, setTimingPreset] = useState<TimingPreset>('immediate');
@@ -108,7 +109,8 @@ export default function CreateChallengeScreen() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setTitle(rematch.rematchTitle);
     setDescription(rematch.rematchDescription ?? '');
-    if (challengeTopics.some((topic) => topic.id === rematch.rematchCategory)) setCategory(rematch.rematchCategory!);
+    const rematchKey = normalizeCategoryKey(rematch.rematchCategory);
+    if (rematchKey) setCategory(rematchKey);
     setSelectedInspiration(null);
   }, [rematch.rematchTitle, rematch.rematchDescription, rematch.rematchCategory]);
 

@@ -179,11 +179,11 @@ async function main() {
   // accept it and play the whole loop themselves, which is the thing worth
   // watching during a pilot.
   const openSpecs = [
-    { creator: byName.Fabio, title: 'Leer 30 páginas sin el teléfono', stakeStars: 100, category: 'study', description: 'Cualquier libro. Foto de la página con la hora del celular atrás.', opponentHint: byName.Ana },
-    { creator: byName.Dora, title: 'Correr 5 km sin parar', stakeStars: 250, category: 'running', description: 'Una sola foto o un video. Sin pausas.', opponentHint: byName.Bruno },
-    { creator: byName.Ciro, title: 'Cocinar algo sin usar el celular', stakeStars: 50, category: 'cook', description: 'El plato terminado, con la receta a mano.', opponentHint: byName.Elena },
-    { creator: byName.Elena, title: '20 flexiones en una sola toma', stakeStars: 250, category: 'fitness', description: 'Un video, sin cortes.', opponentHint: byName.Ciro },
-    { creator: byName.Bruno, title: 'Hacer 100 abdominales', stakeStars: 50, category: 'fitness', description: 'Un video donde se vea la serie completa.', opponentHint: byName.Dora },
+    { creator: byName.Fabio, title: 'Leer 30 páginas sin el teléfono', stakeStars: 100, category: 'ingenio', description: 'Cualquier libro. Foto de la página con la hora del celular atrás.', opponentHint: byName.Ana },
+    { creator: byName.Dora, title: 'Correr 5 km sin parar', stakeStars: 250, category: 'cuerpo', description: 'Una sola foto o un video. Sin pausas.', opponentHint: byName.Bruno },
+    { creator: byName.Ciro, title: 'Cocinar algo sin usar el celular', stakeStars: 50, category: 'ingenio', description: 'El plato terminado, con la receta a mano.', opponentHint: byName.Elena },
+    { creator: byName.Elena, title: '20 flexiones en una sola toma', stakeStars: 250, category: 'cuerpo', description: 'Un video, sin cortes.', opponentHint: byName.Ciro },
+    { creator: byName.Bruno, title: 'Hacer 100 abdominales', stakeStars: 50, category: 'cuerpo', description: 'Un video donde se vea la serie completa.', opponentHint: byName.Dora },
   ];
 
   const openIds = [];
@@ -209,8 +209,8 @@ async function main() {
   // sides have already put a proof in, which is the state nobody reaches by
   // accident.
   const liveSpecs = [
-    { creator: byName.Fabio, opponent: byName.Ana, title: 'Bajar 10 kg en una semana', stakeStars: 500, category: 'fitness', description: 'Fotos del antes y el después, con la balanza.' },
-    { creator: byName.Dora, opponent: byName.Bruno, title: 'Escribir un cuento de miedo', stakeStars: 100, category: 'art', description: 'Máximo 500 palabras. Se lee entero.' },
+    { creator: byName.Fabio, opponent: byName.Ana, title: 'Bajar 10 kg en una semana', stakeStars: 500, category: 'cuerpo', description: 'Fotos del antes y el después, con la balanza.' },
+    { creator: byName.Dora, opponent: byName.Bruno, title: 'Escribir un cuento de miedo', stakeStars: 100, category: 'ingenio', description: 'Máximo 500 palabras. Se lee entero.' },
   ];
 
   const liveIds = [];

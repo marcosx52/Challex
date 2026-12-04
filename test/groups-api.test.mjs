@@ -47,7 +47,7 @@ async function publishTo(user, groupId) {
   return call(user, 'POST', '/api/challenges', {
     title: `Reto de grupo ${randomUUID().slice(0, 6)}`,
     description: 'Un reto que solo ve el grupo.',
-    category: 'fitness',
+    category: 'cuerpo',
     timingPreset: 'immediate',
     creatorTimezone: 'America/Argentina/Buenos_Aires',
     ...(groupId ? { groupId } : {}),

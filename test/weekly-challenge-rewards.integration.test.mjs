@@ -62,7 +62,7 @@ before(async () => {
   const inserted = await pool.query(`
     INSERT INTO challenges (slug, title, description, category, visibility, reward_stars,
                             starts_at, ends_at, participation_mode)
-    VALUES ($1, $2, 'Prueba individual semanal.', 'fitness', 'open', 250,
+    VALUES ($1, $2, 'Prueba individual semanal.', 'cuerpo', 'open', 250,
             now() - interval '1 hour', now() + interval '1 hour', 'weekly')
     RETURNING id
   `, [`t013-${runId}`, `T013-${runId}`]);
